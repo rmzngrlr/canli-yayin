@@ -22,11 +22,51 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
             this.abort = () => loader.abort();
             this.destroy = () => loader.destroy();
             this.load = (context, config, callbacks) => {
-              // Sadece haberturk veya sorunlu yayınlarda proxy devreye girsin.
-              if (context.url && context.url.includes('haberturktv.m3u8')) {
-                context.url = `https://api.allorigins.win/raw?url=${encodeURIComponent(context.url)}`;
+              // Proxy requests for Haberturk/daioncdn
+              let originalUrl = context.url;
+              if (originalUrl && originalUrl.includes('daioncdn.net')) {
+                // If it's a relative path from a proxied m3u8, it might lack daioncdn.net
+                // But Hls.js usually resolves relative URLs against the base URL.
+                // However, the base URL here is the proxy URL (api.codetabs.com).
+                // So context.url might actually be like "https://api.codetabs.com/v1/proxy?quest=.../haberturktv_1080p.m3u8..."
+
+                // We'll just proxy the final resolved URL.
+                // If it's not already proxied, we proxy it.
+                if (!originalUrl.startsWith('https://api.codetabs.com/v1/proxy?quest=')) {
+                  context.url = `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(originalUrl)}`;
+                }
               }
-              loader.load(context, config, callbacks);
+
+              // Custom success callback to rewrite relative URLs in the m3u8 playlist itself
+              // so that Hls.js resolves them against the original daioncdn URL, not the proxy URL.
+              const customCallbacks = { ...callbacks };
+              const originalOnSuccess = callbacks.onSuccess;
+
+              customCallbacks.onSuccess = function (response, stats, context, networkDetails) {
+                if (response.data && typeof response.data === 'string' && originalUrl.includes('daioncdn.net')) {
+                  // Get the base URL of the original url (before proxying)
+                  let baseUrl = originalUrl.startsWith('https://api.codetabs.com/v1/proxy?quest=')
+                    ? decodeURIComponent(originalUrl.split('quest=')[1])
+                    : originalUrl;
+
+                  // Remove the filename from the base URL
+                  const lastSlashIndex = baseUrl.lastIndexOf('/');
+                  if (lastSlashIndex !== -1 && !baseUrl.includes('?')) {
+                    baseUrl = baseUrl.substring(0, lastSlashIndex + 1);
+                  } else if (baseUrl.includes('?')) {
+                    const pathOnly = baseUrl.split('?')[0];
+                    baseUrl = pathOnly.substring(0, pathOnly.lastIndexOf('/') + 1);
+                  }
+
+                  // Replace relative paths in the M3U8 file with absolute paths
+                  response.data = response.data.replace(/^(?!https?:\/\/)([^#\s].+)$/gm, baseUrl + '$1');
+                }
+                if (originalOnSuccess) {
+                  originalOnSuccess(response, stats, context, networkDetails);
+                }
+              };
+
+              loader.load(context, config, customCallbacks);
             };
           }
         });
