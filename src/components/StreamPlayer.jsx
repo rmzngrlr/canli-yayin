@@ -16,7 +16,10 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
       if (Hls.isSupported()) {
         hls = new Hls({
           autoStartLoad: true,
-          startPosition: -1,
+          liveSyncDurationCount: 2,
+          liveMaxLatencyDurationCount: 5,
+          maxLiveSyncPlaybackRate: 1.5,
+          lowLatencyMode: true,
           pLoader: function (config) {
             let loader = new Hls.DefaultConfig.loader(config);
             this.abort = () => loader.abort();
@@ -25,15 +28,15 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
               // Proxy requests for Haberturk/daioncdn
               let originalUrl = context.url;
               if (originalUrl && originalUrl.includes('daioncdn.net')) {
-                // If it's a relative path from a proxied m3u8, it might lack daioncdn.net
-                // But Hls.js usually resolves relative URLs against the base URL.
-                // However, the base URL here is the proxy URL (api.codetabs.com).
-                // So context.url might actually be like "https://api.codetabs.com/v1/proxy?quest=.../haberturktv_1080p.m3u8..."
+                // Determine if this is an m3u8 playlist to apply cache busting
+                let bypassCacheUrl = originalUrl;
+                if (originalUrl.includes('.m3u8')) {
+                  const cacheBuster = `nocache=${Date.now()}`;
+                  bypassCacheUrl = originalUrl + (originalUrl.includes('?') ? '&' : '?') + cacheBuster;
+                }
 
-                // We'll just proxy the final resolved URL.
-                // If it's not already proxied, we proxy it.
                 if (!originalUrl.startsWith('https://api.codetabs.com/v1/proxy?quest=')) {
-                  context.url = `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(originalUrl)}`;
+                  context.url = `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(bypassCacheUrl)}`;
                 }
               }
 
