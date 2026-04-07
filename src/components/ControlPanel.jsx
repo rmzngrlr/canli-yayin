@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
-import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Maximize, Minimize } from 'lucide-react';
+import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Maximize, Minimize, Settings } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { parseStreamUrl } from '../utils/stream';
 
 const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, onClose }) => {
@@ -113,7 +114,10 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
     <div className={`control-panel ${isOpen ? 'open' : ''}`}>
       <div className="panel-header">
         <h2><MonitorPlay size={24} /> Yayın Yönetimi</h2>
-        <div className="header-actions">
+        <div className="header-actions" style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
+          <Link to="/settings" className="icon-btn" title="Ayarlar" style={{color: '#a1a1aa'}}>
+            <Settings size={20} />
+          </Link>
           <button className="icon-btn" onClick={toggleFullscreen} title={isFullscreen ? "Tam Ekrandan Çık" : "Tam Ekran Yap"}>
             {isFullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
           </button>
