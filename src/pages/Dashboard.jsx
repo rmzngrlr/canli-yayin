@@ -1,41 +1,84 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Menu } from 'lucide-react';
 import StreamPlayer from '../components/StreamPlayer';
 import ControlPanel from '../components/ControlPanel';
+import { useAuth } from '../context/AuthContext';
 import '../App.css';
 
+const API_URL = '/api';
+
 function Dashboard() {
-  const [streams, setStreams] = useState(() => {
-    const saved = localStorage.getItem('cctv_streams');
-    if (saved) {
+  const [streams, setStreams] = useState([]);
+  const [isPanelOpen, setIsPanelOpen] = useState(true);
+  const [focusedStreamId, setFocusedStreamId] = useState(null);
+  const [isSyncing, setIsSyncing] = useState(true);
+  const { token } = useAuth();
+
+  // İlk yüklemede yayınları sunucudan çek
+  useEffect(() => {
+    const fetchStreams = async () => {
+      if (!token) return;
       try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          return parsed.map(item => {
+        const response = await fetch(`${API_URL}/auth/streams`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        if (response.ok) {
+          const data = await response.json();
+          // Geçmişe dönük veri uyumluluğu kontrolü
+          const formattedStreams = (data.streams || []).map(item => {
             if (typeof item === 'string') return { id: item, name: item, type: 'youtube', url: `https://www.youtube.com/watch?v=${item}` };
             const { isPinned, ...rest } = item;
-            // Geriye dönük uyumluluk: eski youtube objelerine type ve url ekle
             if (!rest.type) {
               rest.type = 'youtube';
               rest.url = `https://www.youtube.com/watch?v=${rest.id}`;
             }
             return rest;
           });
+          setStreams(formattedStreams);
         }
-        return [];
-      } catch (e) {
-        return [];
+      } catch (error) {
+        console.error('Yayınlar çekilemedi:', error);
+      } finally {
+        setIsSyncing(false);
       }
-    }
-    return [];
-  });
+    };
 
-  const [isPanelOpen, setIsPanelOpen] = useState(true);
-  const [focusedStreamId, setFocusedStreamId] = useState(null);
+    fetchStreams();
+  }, [token]);
 
+  // Yayınlar değiştiğinde sunucuya kaydet
+  const isFirstRender = useRef(true);
   useEffect(() => {
-    localStorage.setItem('cctv_streams', JSON.stringify(streams));
-  }, [streams]);
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+
+    // Veriler ilk defa çekiliyorsa üzerine yazma
+    if (isSyncing) return;
+
+    const saveStreams = async () => {
+      if (!token) return;
+      try {
+        await fetch(`${API_URL}/auth/streams`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ streams })
+        });
+        // Ayrıca yedek olarak localStorage'a da kaydedelim (çevrimdışı/geri dönüş için)
+        localStorage.setItem('cctv_streams', JSON.stringify(streams));
+      } catch (error) {
+        console.error('Yayınlar kaydedilemedi:', error);
+      }
+    };
+
+    saveStreams();
+  }, [streams, token, isSyncing]);
 
   const addStream = (id, name, url, type = 'youtube') => {
     if (!streams.find(s => s.id === id)) {

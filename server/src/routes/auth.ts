@@ -180,4 +180,43 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
     }
 });
 
+router.get('/streams', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const username = req.user?.username;
+        const db = await getDb();
+        const user = await db.get('SELECT streams FROM users WHERE username = ?', [username]);
+
+        if (!user) {
+            res.status(404).json({ error: 'Kullanıcı bulunamadı' });
+            return;
+        }
+
+        const streams = JSON.parse(user.streams || '[]');
+        res.json({ streams });
+    } catch (error) {
+        console.error('Get streams error:', error);
+        res.status(500).json({ error: 'Sunucu hatası' });
+    }
+});
+
+router.post('/streams', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const username = req.user?.username;
+        const { streams } = req.body;
+
+        if (!Array.isArray(streams)) {
+            res.status(400).json({ error: 'Geçersiz veri formatı' });
+            return;
+        }
+
+        const db = await getDb();
+        await db.run('UPDATE users SET streams = ? WHERE username = ?', [JSON.stringify(streams), username]);
+
+        res.json({ message: 'Yayınlar başarıyla kaydedildi' });
+    } catch (error) {
+        console.error('Save streams error:', error);
+        res.status(500).json({ error: 'Sunucu hatası' });
+    }
+});
+
 export default router;

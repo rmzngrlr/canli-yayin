@@ -22,5 +22,15 @@ export const getDb = async () => {
         )
     `);
 
+    // Add streams column if it doesn't exist (for existing databases)
+    try {
+        await dbInstance.exec(`ALTER TABLE users ADD COLUMN streams TEXT DEFAULT '[]'`);
+    } catch (err: any) {
+        // Ignore error if column already exists
+        if (!err.message.includes('duplicate column name')) {
+            console.error('Error adding streams column:', err);
+        }
+    }
+
     return dbInstance;
 };
