@@ -8,7 +8,20 @@ import '../App.css';
 const API_URL = '/api';
 
 function Dashboard() {
-  const [streams, setStreams] = useState([]);
+  const [streams, setStreams] = useState(() => {
+    // Sayfa ilk yüklendiğinde veya ayarlar sayfasından dönüldüğünde API gelene kadar boş kalmaması için cache kontrolü.
+    const saved = localStorage.getItem('cctv_streams');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      } catch (e) {
+        return [];
+      }
+    }
+    return [];
+  });
+
   const [isPanelOpen, setIsPanelOpen] = useState(true);
   const [focusedStreamId, setFocusedStreamId] = useState(null);
   const [isSyncing, setIsSyncing] = useState(true);
@@ -17,7 +30,10 @@ function Dashboard() {
   // İlk yüklemede yayınları sunucudan çek
   useEffect(() => {
     const fetchStreams = async () => {
-      if (!token) return;
+      if (!token) {
+        setIsSyncing(false);
+        return;
+      }
       try {
         const response = await fetch(`${API_URL}/auth/streams`, {
           headers: {
@@ -26,17 +42,30 @@ function Dashboard() {
         });
         if (response.ok) {
           const data = await response.json();
-          // Geçmişe dönük veri uyumluluğu kontrolü
-          const formattedStreams = (data.streams || []).map(item => {
-            if (typeof item === 'string') return { id: item, name: item, type: 'youtube', url: `https://www.youtube.com/watch?v=${item}` };
-            const { isPinned, ...rest } = item;
-            if (!rest.type) {
-              rest.type = 'youtube';
-              rest.url = `https://www.youtube.com/watch?v=${rest.id}`;
-            }
-            return rest;
-          });
-          setStreams(formattedStreams);
+          // Sadece eğer sunucudan stream döndüyse üzerine yaz, yoksa eldeki local veriyi koru.
+          if (data.streams && data.streams.length > 0) {
+            const formattedStreams = data.streams.map(item => {
+              if (typeof item === 'string') return { id: item, name: item, type: 'youtube', url: `https://www.youtube.com/watch?v=${item}` };
+              const { isPinned, ...rest } = item;
+              if (!rest.type) {
+                rest.type = 'youtube';
+                rest.url = `https://www.youtube.com/watch?v=${rest.id}`;
+              }
+              return rest;
+            });
+            setStreams(formattedStreams);
+            localStorage.setItem('cctv_streams', JSON.stringify(formattedStreams));
+          } else if (streams.length > 0) {
+            // Eğer sunucuda veri yoksa ama localde varsa, bu veriyi sunucuya göndererek senkronizasyonu başlat (ilk giriş).
+            await fetch(`${API_URL}/auth/streams`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+              },
+              body: JSON.stringify({ streams })
+            });
+          }
         }
       } catch (error) {
         console.error('Yayınlar çekilemedi:', error);
@@ -46,7 +75,7 @@ function Dashboard() {
     };
 
     fetchStreams();
-  }, [token]);
+  }, [token]); // streams state'i bağımlılık olarak eklenmemeli, aksi halde loopa girer.
 
   // Yayınlar değiştiğinde sunucuya kaydet
   const isFirstRender = useRef(true);
