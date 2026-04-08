@@ -6,9 +6,9 @@ then
     exit 1
 fi
 
-PID_BACKEND=$(lsof -t -i:3005)
+PID_BACKEND=$(lsof -t -i:3006)
 if [ -z "$PID_BACKEND" ]; then
-    echo "Backend (3005) portunda calisan islem bulunamadi."
+    echo "Backend (3006) portunda calisan islem bulunamadi."
 else
     echo "Backend durduruluyor (PID: $PID_BACKEND)..."
     kill $PID_BACKEND 2>/dev/null || kill -9 $PID_BACKEND
