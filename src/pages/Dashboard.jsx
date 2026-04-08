@@ -8,125 +8,91 @@ import '../App.css';
 const API_URL = '/api';
 
 function Dashboard() {
-  const [streams, setStreams] = useState(() => {
-    // Sayfa ilk yüklendiğinde veya ayarlar sayfasından dönüldüğünde API gelene kadar boş kalmaması için cache kontrolü.
-    const saved = localStorage.getItem('cctv_streams');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      } catch (e) {
-        return [];
-      }
-    }
-    return [];
-  });
-
+  const [streams, setStreams] = useState([]);
   const [isPanelOpen, setIsPanelOpen] = useState(true);
   const [focusedStreamId, setFocusedStreamId] = useState(null);
-  const [isSyncing, setIsSyncing] = useState(true);
   const { token } = useAuth();
 
-  // İlk yüklemede yayınları sunucudan çek
+  // Veritabanı işlemleri için yardımcı fonksiyon
+  const saveStreamsToDB = async (newStreams) => {
+    setStreams(newStreams);
+    if (!token) return;
+
+    try {
+      await fetch(`${API_URL}/auth/streams`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ streams: newStreams })
+      });
+    } catch (error) {
+      console.error('Yayınlar sunucuya kaydedilemedi:', error);
+    }
+  };
+
+  // Component Mount - Veriyi DB'den (Server) Çek
   useEffect(() => {
-    const fetchStreams = async () => {
-      if (!token) {
-        setIsSyncing(false);
-        return;
-      }
+    const fetchStreamsFromDB = async () => {
+      if (!token) return;
+
       try {
         const response = await fetch(`${API_URL}/auth/streams`, {
           headers: {
             'Authorization': `Bearer ${token}`
           }
         });
+
         if (response.ok) {
           const data = await response.json();
-          // Sadece eğer sunucudan stream döndüyse üzerine yaz, yoksa eldeki local veriyi koru.
-          if (data.streams && data.streams.length > 0) {
-            const formattedStreams = data.streams.map(item => {
-              if (typeof item === 'string') return { id: item, name: item, type: 'youtube', url: `https://www.youtube.com/watch?v=${item}` };
-              const { isPinned, ...rest } = item;
-              if (!rest.type) {
-                rest.type = 'youtube';
-                rest.url = `https://www.youtube.com/watch?v=${rest.id}`;
-              }
-              return rest;
-            });
-            setStreams(formattedStreams);
-            localStorage.setItem('cctv_streams', JSON.stringify(formattedStreams));
-          } else if (streams.length > 0) {
-            // Eğer sunucuda veri yoksa ama localde varsa, bu veriyi sunucuya göndererek senkronizasyonu başlat (ilk giriş).
-            await fetch(`${API_URL}/auth/streams`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-              },
-              body: JSON.stringify({ streams })
-            });
-          }
+          const serverStreams = data.streams || [];
+
+          // Geriye dönük uyumluluk dönüşümü
+          const formattedStreams = serverStreams.map(item => {
+            if (typeof item === 'string') return { id: item, name: item, type: 'youtube', url: `https://www.youtube.com/watch?v=${item}` };
+            const { isPinned, ...rest } = item;
+            if (!rest.type) {
+              rest.type = 'youtube';
+              rest.url = `https://www.youtube.com/watch?v=${rest.id}`;
+            }
+            return rest;
+          });
+
+          // Sunucudan gelen veriyi direk ekrana yaz (Source of Truth sunucu)
+          setStreams(formattedStreams);
         }
       } catch (error) {
-        console.error('Yayınlar çekilemedi:', error);
-      } finally {
-        setIsSyncing(false);
+        console.error('Yayınlar sunucudan çekilemedi:', error);
       }
     };
 
-    fetchStreams();
-  }, [token]); // streams state'i bağımlılık olarak eklenmemeli, aksi halde loopa girer.
+    fetchStreamsFromDB();
+  }, [token]);
 
-  // Yayınlar değiştiğinde sunucuya kaydet
-  const isFirstRender = useRef(true);
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-
-    // Veriler ilk defa çekiliyorsa üzerine yazma
-    if (isSyncing) return;
-
-    const saveStreams = async () => {
-      if (!token) return;
-      try {
-        await fetch(`${API_URL}/auth/streams`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({ streams })
-        });
-        // Ayrıca yedek olarak localStorage'a da kaydedelim (çevrimdışı/geri dönüş için)
-        localStorage.setItem('cctv_streams', JSON.stringify(streams));
-      } catch (error) {
-        console.error('Yayınlar kaydedilemedi:', error);
-      }
-    };
-
-    saveStreams();
-  }, [streams, token, isSyncing]);
-
+  // Ekleme
   const addStream = (id, name, url, type = 'youtube') => {
     if (!streams.find(s => s.id === id)) {
-      setStreams([...streams, {
+      const newStreams = [...streams, {
         id,
         name: name || `Kanal ${streams.length + 1}`,
         type,
         url: url || `https://www.youtube.com/watch?v=${id}`
-      }]);
+      }];
+      saveStreamsToDB(newStreams);
     }
   };
 
+  // Silme
   const removeStream = (id) => {
-    setStreams(streams.filter(s => s.id !== id));
+    const newStreams = streams.filter(s => s.id !== id);
     if (focusedStreamId === id) setFocusedStreamId(null);
+    saveStreamsToDB(newStreams);
   };
 
+  // Düzenleme
   const updateStream = (oldId, newName, newId, newUrl, newType) => {
-    setStreams(streams.map(s => {
+    const newStreams = streams.map(s => {
       if (s.id === oldId) {
         return {
           ...s,
@@ -137,14 +103,17 @@ function Dashboard() {
         };
       }
       return s;
-    }));
+    });
+
     if (focusedStreamId === oldId && newId && newId !== oldId) {
       setFocusedStreamId(newId);
     }
+    saveStreamsToDB(newStreams);
   };
 
+  // Sıralama (Sürükle bırak)
   const reorderStreams = (newOrder) => {
-    setStreams(newOrder);
+    saveStreamsToDB(newOrder);
   };
 
   const toggleFocus = (id) => {
