@@ -1,36 +1,30 @@
-import sqlite3 from 'sqlite3';
-import { open, Database } from 'sqlite';
-import path from 'path';
+import mysql from 'mysql2/promise';
+import dotenv from 'dotenv';
 
-let dbInstance: Database | null = null;
+dotenv.config();
+
+let dbInstance: mysql.Connection | null = null;
 
 export const getDb = async () => {
     if (dbInstance) return dbInstance;
 
-    dbInstance = await open({
-        filename: path.join(__dirname, '..', 'database.sqlite'),
-        driver: sqlite3.Database
+    dbInstance = await mysql.createConnection({
+        host: process.env.DB_HOST || 'localhost',
+        user: process.env.DB_USER || 'root',
+        password: process.env.DB_PASSWORD || '',
+        database: process.env.DB_NAME || 'cctv_db'
     });
 
-    await dbInstance.exec(`
+    await dbInstance.execute(`
         CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE NOT NULL,
-            password_hash TEXT NOT NULL,
-            security_question TEXT NOT NULL,
-            security_answer_hash TEXT NOT NULL
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            username VARCHAR(255) UNIQUE NOT NULL,
+            password_hash VARCHAR(255) NOT NULL,
+            security_question VARCHAR(255) NOT NULL,
+            security_answer_hash VARCHAR(255) NOT NULL,
+            streams TEXT DEFAULT '[]'
         )
     `);
-
-    // Add streams column if it doesn't exist (for existing databases)
-    try {
-        await dbInstance.exec(`ALTER TABLE users ADD COLUMN streams TEXT DEFAULT '[]'`);
-    } catch (err: any) {
-        // Ignore error if column already exists
-        if (!err.message.includes('duplicate column name')) {
-            console.error('Error adding streams column:', err);
-        }
-    }
 
     return dbInstance;
 };

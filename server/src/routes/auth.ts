@@ -17,9 +17,9 @@ router.post('/register', async (req: Request, res: Response): Promise<void> => {
         }
 
         const db = await getDb();
-        const existingUser = await db.get('SELECT * FROM users WHERE username = ?', [username]);
+        const [rows]: any = await db.execute('SELECT * FROM users WHERE username = ?', [username]);
 
-        if (existingUser) {
+        if (rows.length > 0) {
             res.status(400).json({ error: 'Bu kullanıcı adı zaten alınmış' });
             return;
         }
@@ -27,7 +27,7 @@ router.post('/register', async (req: Request, res: Response): Promise<void> => {
         const password_hash = await bcrypt.hash(password, 10);
         const security_answer_hash = await bcrypt.hash(securityAnswer.toLowerCase().trim(), 10);
 
-        await db.run(
+        await db.execute(
             'INSERT INTO users (username, password_hash, security_question, security_answer_hash) VALUES (?, ?, ?, ?)',
             [username, password_hash, securityQuestion, security_answer_hash]
         );
@@ -49,12 +49,14 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
         }
 
         const db = await getDb();
-        const user = await db.get('SELECT * FROM users WHERE username = ?', [username]);
+        const [rows]: any = await db.execute('SELECT * FROM users WHERE username = ?', [username]);
 
-        if (!user) {
+        if (rows.length === 0) {
             res.status(401).json({ error: 'Geçersiz kullanıcı adı veya şifre' });
             return;
         }
+
+        const user = rows[0];
 
         const isMatch = await bcrypt.compare(password, user.password_hash);
         if (!isMatch) {
@@ -74,15 +76,20 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
 router.get('/security-question/:username', async (req: Request, res: Response): Promise<void> => {
     try {
         const { username } = req.params;
-        const db = await getDb();
-        const user = await db.get('SELECT security_question FROM users WHERE username = ?', [username]);
+        if (!username) {
+            res.status(400).json({ error: 'Kullanıcı adı gerekli' });
+            return;
+        }
 
-        if (!user) {
+        const db = await getDb();
+        const [rows]: any = await db.execute('SELECT security_question FROM users WHERE username = ?', [username]);
+
+        if (rows.length === 0) {
             res.status(404).json({ error: 'Kullanıcı bulunamadı' });
             return;
         }
 
-        res.json({ securityQuestion: user.security_question });
+        res.json({ securityQuestion: rows[0].security_question });
     } catch (error) {
         res.status(500).json({ error: 'Sunucu hatası' });
     }
@@ -98,12 +105,14 @@ router.post('/reset-password', async (req: Request, res: Response): Promise<void
         }
 
         const db = await getDb();
-        const user = await db.get('SELECT * FROM users WHERE username = ?', [username]);
+        const [rows]: any = await db.execute('SELECT * FROM users WHERE username = ?', [username]);
 
-        if (!user) {
+        if (rows.length === 0) {
             res.status(404).json({ error: 'Kullanıcı bulunamadı' });
             return;
         }
+
+        const user = rows[0];
 
         const isAnswerMatch = await bcrypt.compare(securityAnswer.toLowerCase().trim(), user.security_answer_hash);
         if (!isAnswerMatch) {
@@ -112,7 +121,7 @@ router.post('/reset-password', async (req: Request, res: Response): Promise<void
         }
 
         const password_hash = await bcrypt.hash(newPassword, 10);
-        await db.run('UPDATE users SET password_hash = ? WHERE username = ?', [password_hash, username]);
+        await db.execute('UPDATE users SET password_hash = ? WHERE username = ?', [password_hash, username]);
 
         res.json({ message: 'Şifre başarıyla güncellendi' });
     } catch (error) {
@@ -125,14 +134,20 @@ router.post('/change-password', authenticate, async (req: AuthRequest, res: Resp
         const { currentPassword, newPassword } = req.body;
         const username = req.user?.username;
 
-        if (!currentPassword || !newPassword) {
+        if (!currentPassword || !newPassword || !username) {
             res.status(400).json({ error: 'Eksik bilgi' });
             return;
         }
 
         const db = await getDb();
-        const user = await db.get('SELECT * FROM users WHERE username = ?', [username]);
+        const [rows]: any = await db.execute('SELECT * FROM users WHERE username = ?', [username]);
 
+        if (rows.length === 0) {
+            res.status(400).json({ error: 'Kullanıcı bulunamadı' });
+            return;
+        }
+
+        const user = rows[0];
         const isMatch = await bcrypt.compare(currentPassword, user.password_hash);
         if (!isMatch) {
             res.status(400).json({ error: 'Mevcut şifreniz yanlış' });
@@ -140,7 +155,7 @@ router.post('/change-password', authenticate, async (req: AuthRequest, res: Resp
         }
 
         const password_hash = await bcrypt.hash(newPassword, 10);
-        await db.run('UPDATE users SET password_hash = ? WHERE username = ?', [password_hash, username]);
+        await db.execute('UPDATE users SET password_hash = ? WHERE username = ?', [password_hash, username]);
 
         res.json({ message: 'Şifreniz başarıyla değiştirildi' });
     } catch (error) {
@@ -153,7 +168,7 @@ router.post('/set-security-question', authenticate, async (req: AuthRequest, res
         const { securityQuestion, securityAnswer } = req.body;
         const username = req.user?.username;
 
-        if (!securityQuestion || !securityAnswer) {
+        if (!securityQuestion || !securityAnswer || !username) {
             res.status(400).json({ error: 'Eksik bilgi' });
             return;
         }
@@ -161,7 +176,7 @@ router.post('/set-security-question', authenticate, async (req: AuthRequest, res
         const security_answer_hash = await bcrypt.hash(securityAnswer.toLowerCase().trim(), 10);
 
         const db = await getDb();
-        await db.run(
+        await db.execute(
             'UPDATE users SET security_question = ?, security_answer_hash = ? WHERE username = ?',
             [securityQuestion, security_answer_hash, username]
         );
@@ -183,15 +198,20 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
 router.get('/streams', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const username = req.user?.username;
-        const db = await getDb();
-        const user = await db.get('SELECT streams FROM users WHERE username = ?', [username]);
+        if (!username) {
+            res.status(400).json({ error: 'Eksik bilgi' });
+            return;
+        }
 
-        if (!user) {
+        const db = await getDb();
+        const [rows]: any = await db.execute('SELECT streams FROM users WHERE username = ?', [username]);
+
+        if (rows.length === 0) {
             res.status(404).json({ error: 'Kullanıcı bulunamadı' });
             return;
         }
 
-        const streams = JSON.parse(user.streams || '[]');
+        const streams = JSON.parse(rows[0].streams || '[]');
         res.json({ streams });
     } catch (error) {
         console.error('Get streams error:', error);
@@ -204,13 +224,13 @@ router.post('/streams', authenticate, async (req: AuthRequest, res: Response): P
         const username = req.user?.username;
         const { streams } = req.body;
 
-        if (!Array.isArray(streams)) {
+        if (!Array.isArray(streams) || !username) {
             res.status(400).json({ error: 'Geçersiz veri formatı' });
             return;
         }
 
         const db = await getDb();
-        await db.run('UPDATE users SET streams = ? WHERE username = ?', [JSON.stringify(streams), username]);
+        await db.execute('UPDATE users SET streams = ? WHERE username = ?', [JSON.stringify(streams), username]);
 
         res.json({ message: 'Yayınlar başarıyla kaydedildi' });
     } catch (error) {
