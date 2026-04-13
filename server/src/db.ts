@@ -22,7 +22,7 @@ export const getDb = async () => {
             password_hash VARCHAR(255) NOT NULL,
             security_question VARCHAR(255) NOT NULL,
             security_answer_hash VARCHAR(255) NOT NULL,
-            streams TEXT DEFAULT '[]'
+            streams TEXT
         )
     `);
 
