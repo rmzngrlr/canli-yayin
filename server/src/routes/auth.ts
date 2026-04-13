@@ -28,8 +28,8 @@ router.post('/register', async (req: Request, res: Response): Promise<void> => {
         const security_answer_hash = await bcrypt.hash(securityAnswer.toLowerCase().trim(), 10);
 
         await db.execute(
-            'INSERT INTO users (username, password_hash, security_question, security_answer_hash) VALUES (?, ?, ?, ?)',
-            [username, password_hash, securityQuestion, security_answer_hash]
+            'INSERT INTO users (username, password_hash, security_question, security_answer_hash, streams) VALUES (?, ?, ?, ?, ?)',
+            [username, password_hash, securityQuestion, security_answer_hash, '[]']
         );
 
         res.status(201).json({ message: 'Kullanıcı başarıyla oluşturuldu' });
