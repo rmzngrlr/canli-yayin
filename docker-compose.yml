@@ -4,13 +4,13 @@ services:
   # 1. MySQL Veritabanı Kutusu
   db:
     image: mysql:8.0
-    container_name: cctv_mysql
+    container_name: xserver
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-gizli_sifre_123}
+      MYSQL_ROOT_PASSWORD: Xx2026?.
       MYSQL_DATABASE: cctv_db
       MYSQL_USER: cctv_user
-      MYSQL_PASSWORD: ${DB_PASSWORD:-cctv_sifre_123}
+      MYSQL_PASSWORD: Xx2026?.
     ports:
       - "3306:3306"
     volumes:
@@ -29,11 +29,11 @@ services:
       - db
     environment:
       - PORT=3006
-      - DB_HOST=db
-      - DB_USER=cctv_user
-      - DB_PASSWORD=${DB_PASSWORD:-cctv_sifre_123}
+      - DB_HOST=xserver
+      - DB_USER=root
+      - DB_PASSWORD="XX2026?."
       - DB_NAME=cctv_db
-      - JWT_SECRET=${JWT_SECRET:-super_secret_jwt_key_for_cctv_app}
+      - JWT_SECRET=Xx2026?.
 
   # 3. React Frontend Kutusu (Nginx)
   frontend:
