@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  # 1. MySQL Veritabanı Kutusu
+  db:
+    image: mysql:8.0
+    container_name: cctv_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-gizli_sifre_123}
+      MYSQL_DATABASE: cctv_db
+      MYSQL_USER: cctv_user
+      MYSQL_PASSWORD: ${DB_PASSWORD:-cctv_sifre_123}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # Bu klasöre atılan SQL dosyaları veritabanı ilk kurulurken otomatik çalıştırılır
+      - ./mysql-init:/docker-entrypoint-initdb.d
+
+  # 2. Node.js Backend Kutusu
+  backend:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: cctv_backend
+    restart: always
+    depends_on:
+      - db
+    environment:
+      - PORT=3006
+      - DB_HOST=db
+      - DB_USER=cctv_user
+      - DB_PASSWORD=${DB_PASSWORD:-cctv_sifre_123}
+      - DB_NAME=cctv_db
+      - JWT_SECRET=${JWT_SECRET:-super_secret_jwt_key_for_cctv_app}
+
+  # 3. React Frontend Kutusu (Nginx)
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cctv_frontend
+    restart: always
+    depends_on:
+      - backend
+    ports:
+      - "3001:80"
+
+volumes:
+  mysql_data:
