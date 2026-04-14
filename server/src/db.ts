@@ -3,15 +3,15 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-let dbInstance: mysql.Connection | null = null;
+let dbInstance: mysql.Pool | null = null;
 
 export const getDb = async () => {
     if (dbInstance) return dbInstance;
 
-    dbInstance = await mysql.createConnection({
-        host: process.env.DB_HOST || 'localhost',
+    dbInstance = mysql.createPool({
+        host: process.env.DB_HOST || 'xserver',
         user: process.env.DB_USER || 'root',
-        password: process.env.DB_PASSWORD || '',
+        password: process.env.DB_PASSWORD || 'Xx2026?.',
         database: process.env.DB_NAME || 'cctv_db'
     });
 
