@@ -31,7 +31,7 @@ services:
       - PORT=3006
       - DB_HOST=xserver
       - DB_USER=root
-      - DB_PASSWORD="XX2026?."
+      - DB_PASSWORD=__REDACTED_SECRET__
       - DB_NAME=cctv_db
       - JWT_SECRET=__REDACTED_SECRET__
 
