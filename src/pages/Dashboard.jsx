@@ -183,19 +183,31 @@ function Dashboard() {
   const availableWidth = isPanelOpen ? containerSize.width - panelWidth : containerSize.width;
   const availableHeight = containerSize.height;
 
+  const isPortrait = availableWidth < availableHeight;
+  const isPortraitFocusMode = isPortrait && !!focusedStreamId;
+
   const screenRatio = availableWidth / availableHeight;
   const gridRatio = (cols * 16) / (rows * 9);
 
-  const gridStyle = {
-    gridTemplateColumns: `repeat(${cols}, 1fr)`,
-    gridTemplateRows: `repeat(${rows}, 1fr)`,
-    gridAutoFlow: !!focusedStreamId ? 'dense' : 'row',
-    aspectRatio: `${cols * 16} / ${rows * 9}`,
-    // If grid is wider than screen, constrain by width.
-    // Else (grid is taller), constrain by height.
-    width: gridRatio > screenRatio ? '100%' : 'auto',
-    height: gridRatio > screenRatio ? 'auto' : '100%',
-  };
+  let gridStyle = {};
+
+  if (isPortraitFocusMode) {
+    // In portrait focus mode, we override standard grid styles.
+    // The main container will handle this through a specific CSS class.
+    // We just need to make sure we don't apply the inline styles that would break it.
+    gridStyle = {};
+  } else {
+    gridStyle = {
+      gridTemplateColumns: `repeat(${cols}, 1fr)`,
+      gridTemplateRows: `repeat(${rows}, 1fr)`,
+      gridAutoFlow: !!focusedStreamId ? 'dense' : 'row',
+      aspectRatio: `${cols * 16} / ${rows * 9}`,
+      // If grid is wider than screen, constrain by width.
+      // Else (grid is taller), constrain by height.
+      width: gridRatio > screenRatio ? '100%' : 'auto',
+      height: gridRatio > screenRatio ? 'auto' : '100%',
+    };
+  }
 
   return (
     <div className="app-container">
@@ -230,18 +242,29 @@ function Dashboard() {
         )}
 
         {streams.length > 0 && (
-          <div className="auto-grid-container" style={gridStyle}>
+          <div className={`auto-grid-container ${isPortraitFocusMode ? 'portrait-focus-mode' : ''}`} style={gridStyle}>
             {streams.map((stream) => {
               const isFocused = stream.id === focusedStreamId;
+
+              let cellStyle = {
+                gridColumn: isFocused ? 'span 2' : 'auto',
+                gridRow: isFocused ? 'span 2' : 'auto',
+                order: isFocused ? -1 : 0
+              };
+
+              if (isPortraitFocusMode) {
+                // In portrait focus mode, styling is handled primarily via CSS classes
+                // but we clear the inline grid styles to let CSS take over.
+                cellStyle = {
+                  order: isFocused ? -1 : 0
+                };
+              }
+
               return (
                 <div
                   key={stream.id}
                   className={`video-cell ${isFocused ? 'focused' : ''}`}
-                  style={{
-                    gridColumn: isFocused ? 'span 2' : 'auto',
-                    gridRow: isFocused ? 'span 2' : 'auto',
-                    order: isFocused ? -1 : 0
-                  }}
+                  style={cellStyle}
                 >
                   <div className="video-content">
                     <StreamPlayer
