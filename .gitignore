@@ -1,2 +1,4 @@
 node_modules
 dist/
+backend_dev.log
+dev_server.log
