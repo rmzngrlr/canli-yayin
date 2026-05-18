@@ -697,64 +697,40 @@ body, html, #root {
 }
 
 /* --- PORTRAIT FOCUS MODE --- */
+
+/* Allow main container to scroll when in portrait focus mode */
+.video-layout-container.portrait-focus-mode-parent {
+  display: block; /* Disable flex centering */
+  overflow-y: auto; /* Allow vertical scrolling */
+  height: 100%;
+}
+
 .auto-grid-container.portrait-focus-mode {
   display: grid !important;
-  grid-template-columns: 1fr 1fr !important; /* 2 columns for the remaining items */
-  grid-auto-rows: min-content !important; /* Let height shrink wrap */
-  grid-auto-flow: dense !important; /* Ensure items fill gaps properly */
+  grid-template-columns: 1fr 1fr !important; /* 2 columns below the focused item */
+  grid-auto-rows: auto !important;
   width: 100% !important;
-  height: auto !important;
-  max-height: 100%; /* Important to let parent handle scroll, or handle scroll here */
+  height: max-content !important; /* Expand to fit content so parent can scroll */
   gap: 0 !important;
-  overflow-y: visible !important;
-  align-content: start !important;
-  aspect-ratio: auto !important; /* override the inline calculated aspect ratio */
+  aspect-ratio: auto !important; /* Clear inline aspect ratio */
 }
 
 .auto-grid-container.portrait-focus-mode .video-cell {
   width: 100% !important;
-  height: auto !important; /* Let it scale based on width */
-  display: block !important; /* Block is fine if it wraps the content properly */
-  position: relative;
+  height: auto !important;
+  aspect-ratio: 16 / 9 !important; /* Ensure items naturally maintain 16:9 ratio */
+  /* Remove display: block!important, inherit flex to center content */
 }
 
 .auto-grid-container.portrait-focus-mode .video-cell.focused {
-  grid-column: 1 / -1 !important; /* Span across all columns */
-  width: 100% !important;
-}
-
-.auto-grid-container.portrait-focus-mode .video-content {
-  width: 100%;
-  height: auto;
-  display: block;
+  grid-column: 1 / -1 !important; /* Span across all columns (full width) */
+  /* order is handled inline in React: order: -1 */
 }
 
 .auto-grid-container.portrait-focus-mode .stream-player-container {
   position: relative;
   width: 100%;
-  height: 0; /* Important for padding-bottom trick */
-  padding-bottom: 56.25%; /* 16:9 Aspect Ratio trick */
-}
-
-.auto-grid-container.portrait-focus-mode .stream-player-container > div,
-.auto-grid-container.portrait-focus-mode .stream-player-container iframe,
-.auto-grid-container.portrait-focus-mode .stream-player-container video {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
   height: 100%;
-  object-fit: cover;
 }
 
-/* Update main container to allow scroll in portrait focus mode if needed */
-.video-layout-container:has(.portrait-focus-mode) {
-  overflow-y: auto !important;
-  align-items: flex-start !important;
-  justify-content: flex-start !important;
-  display: block !important;
-}
-
-.video-layout-container:has(.portrait-focus-mode) .auto-grid-container {
-  height: max-content !important;
-}
+/* Keep the normal iframe/video styles which are absolute 100% width/height */
