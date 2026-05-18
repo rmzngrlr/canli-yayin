@@ -232,7 +232,7 @@ function Dashboard() {
       />
 
       <main
-        className={`video-layout-container ${isPanelOpen ? 'panel-open' : ''}`}
+        className={`video-layout-container ${isPanelOpen ? 'panel-open' : ''} ${isPortraitFocusMode ? 'portrait-focus-mode-parent' : ''}`}
       >
         {streams.length === 0 && (
           <div className="empty-state">
@@ -256,7 +256,7 @@ function Dashboard() {
                 // In portrait focus mode, styling is handled primarily via CSS classes
                 // but we clear the inline grid styles to let CSS take over.
                 cellStyle = {
-                  order: isFocused ? -1 : 0
+                  order: isFocused ? -1 : 1 // focused item goes to top (-1), others follow naturally
                 };
               }
 
