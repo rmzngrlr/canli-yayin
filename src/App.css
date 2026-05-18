@@ -698,29 +698,36 @@ body, html, #root {
 
 /* --- PORTRAIT FOCUS MODE --- */
 .auto-grid-container.portrait-focus-mode {
-  display: grid;
-  grid-template-columns: 1fr 1fr; /* 2 columns for the remaining items */
-  grid-auto-rows: min-content; /* Ensure rows shrink to fit content (16/9 aspect ratio) */
-  width: 100%;
-  /* Remove height: 100% to let it grow naturally */
-  height: auto;
-  gap: 0;
-  overflow-y: visible; /* Scroll is handled by video-layout-container */
-  align-content: start; /* Align items to the top */
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important; /* 2 columns for the remaining items */
+  grid-auto-rows: max-content !important; /* Let height shrink wrap */
+  grid-auto-flow: dense !important; /* Ensure items fill gaps properly */
+  width: 100% !important;
+  height: auto !important;
+  gap: 0 !important;
+  overflow-y: visible !important;
+  align-content: start !important;
+  aspect-ratio: auto !important; /* override the inline calculated aspect ratio */
 }
 
 .auto-grid-container.portrait-focus-mode .video-cell {
-  aspect-ratio: 16 / 9; /* Ensure normal items keep aspect ratio */
-  width: 100%;
-  height: auto;
-  display: block; /* Remove flex to avoid inner content stretching issues */
+  aspect-ratio: 16 / 9 !important;
+  width: 100% !important;
+  height: auto !important;
+  display: block !important;
 }
 
 .auto-grid-container.portrait-focus-mode .video-cell.focused {
-  grid-column: 1 / -1; /* Take full width (all columns) */
+  grid-column: 1 / -1 !important; /* Span across all columns */
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9 !important;
+}
+
+.auto-grid-container.portrait-focus-mode .video-content {
   width: 100%;
-  height: auto; /* Allow height to adjust based on aspect ratio */
-  aspect-ratio: 16 / 9; /* Keep aspect ratio */
+  height: 100%;
+  display: block;
 }
 
 .auto-grid-container.portrait-focus-mode .stream-player-container {
@@ -729,7 +736,8 @@ body, html, #root {
   height: 100%;
 }
 
-.auto-grid-container.portrait-focus-mode .stream-player-container iframe {
+.auto-grid-container.portrait-focus-mode .stream-player-container iframe,
+.auto-grid-container.portrait-focus-mode .stream-player-container video {
   position: absolute;
   top: 0;
   left: 0;
@@ -739,11 +747,12 @@ body, html, #root {
 
 /* Update main container to allow scroll in portrait focus mode if needed */
 .video-layout-container:has(.portrait-focus-mode) {
-  overflow-y: auto;
-  align-items: flex-start;
-  display: block; /* Switch off flex centering to allow normal flow */
+  overflow-y: auto !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  display: block !important;
 }
 
 .video-layout-container:has(.portrait-focus-mode) .auto-grid-container {
-  height: max-content; /* Allow grid to grow */
+  height: max-content !important;
 }
