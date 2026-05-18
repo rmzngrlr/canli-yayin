@@ -703,6 +703,7 @@ body, html, #root {
   display: block; /* Disable flex centering */
   overflow-y: auto; /* Allow vertical scrolling */
   height: 100%;
+  position: relative;
 }
 
 .auto-grid-container.portrait-focus-mode {
@@ -725,9 +726,48 @@ body, html, #root {
 .auto-grid-container.portrait-focus-mode .video-cell.focused {
   grid-column: 1 / -1 !important; /* Span across all columns (full width) */
   /* order is handled inline in React: order: -1 */
+  position: sticky !important; /* Make focused video stick to top */
+  top: 0;
+  z-index: 10;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5); /* Add slight shadow when scrolling under */
 }
 
 .auto-grid-container.portrait-focus-mode .stream-player-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* --- DESKTOP PORTRAIT UNFOCUSED MODE --- */
+
+.video-layout-container.desktop-portrait-unfocused-parent {
+  display: block; /* Disable flex centering */
+  overflow-y: auto; /* Allow vertical scrolling */
+  height: 100%;
+}
+
+.auto-grid-container.desktop-portrait-unfocused-mode {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important; /* Force 2 columns */
+  grid-auto-rows: auto !important;
+  width: 100% !important;
+  height: max-content !important; /* Expand to fit content so parent can scroll */
+  gap: 0 !important;
+  aspect-ratio: auto !important; /* Clear inline aspect ratio */
+}
+
+/* If there's only 1 video, make it full width */
+.auto-grid-container.desktop-portrait-unfocused-mode:has(.video-cell:only-child) {
+    grid-template-columns: 1fr !important;
+}
+
+.auto-grid-container.desktop-portrait-unfocused-mode .video-cell {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9 !important; /* Ensure items naturally maintain 16:9 ratio */
+}
+
+.auto-grid-container.desktop-portrait-unfocused-mode .stream-player-container {
   position: relative;
   width: 100%;
   height: 100%;
