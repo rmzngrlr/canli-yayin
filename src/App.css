@@ -734,3 +734,9 @@ body, html, #root {
 }
 
 /* Keep the normal iframe/video styles which are absolute 100% width/height */
+
+@media (max-width: 600px) {
+  .auto-grid-container.portrait-focus-mode {
+    grid-template-columns: 1fr !important; /* 1 column below the focused item on mobile */
+  }
+}
