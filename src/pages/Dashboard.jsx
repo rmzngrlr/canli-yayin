@@ -183,7 +183,7 @@ function Dashboard() {
   const availableWidth = isPanelOpen ? containerSize.width - panelWidth : containerSize.width;
   const availableHeight = containerSize.height;
 
-  const isPortrait = availableWidth < availableHeight;
+  const isPortrait = availableWidth < availableHeight || availableWidth < 1024;
   const isPortraitFocusMode = isPortrait && !!focusedStreamId;
 
   const screenRatio = availableWidth / availableHeight;
