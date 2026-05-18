@@ -735,8 +735,32 @@ body, html, #root {
 
 /* Keep the normal iframe/video styles which are absolute 100% width/height */
 
-@media (max-width: 600px) {
-  .auto-grid-container.portrait-focus-mode {
-    grid-template-columns: 1fr !important; /* 1 column below the focused item on mobile */
-  }
+/* --- MOBILE PORTRAIT MODE (Always 1 column, no focus) --- */
+
+.video-layout-container.mobile-portrait-parent {
+  display: block; /* Disable flex centering */
+  overflow-y: auto; /* Allow vertical scrolling */
+  height: 100%;
+}
+
+.auto-grid-container.mobile-portrait-mode {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  height: max-content !important; /* Expand to fit content so parent can scroll */
+  gap: 0 !important;
+  aspect-ratio: auto !important; /* Clear inline aspect ratio */
+}
+
+.auto-grid-container.mobile-portrait-mode .video-cell {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9 !important; /* Ensure items naturally maintain 16:9 ratio */
+  flex-shrink: 0;
+}
+
+.auto-grid-container.mobile-portrait-mode .stream-player-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
 }
