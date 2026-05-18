@@ -120,49 +120,6 @@ function Dashboard() {
     setFocusedStreamId(prev => prev === id ? null : id);
   };
 
-  // Grid Calculation
-  const calculateGridDims = (count, hasFocus) => {
-    if (count === 0) return { cols: 1, rows: 1 };
-
-    let effectiveCount = count;
-
-    // If a stream is focused, it takes up 2x2 (4 slots).
-    // The original stream count included the focused item (1 slot).
-    // So we need to add 3 extra virtual slots to accommodate the expansion.
-    if (hasFocus) {
-      effectiveCount = count + 3;
-    }
-
-    let cols = 1;
-    let rows = 1;
-
-    if (!hasFocus) {
-      // Standard Balanced Grid Logic
-      if (count === 1) { cols = 1; rows = 1; }
-      else if (count === 2) { cols = 2; rows = 1; }
-      else if (count <= 4) { cols = 2; rows = 2; }
-      else if (count <= 6) { cols = 3; rows = 2; }
-      else if (count <= 8) { cols = 4; rows = 2; }
-      else if (count <= 9) { cols = 3; rows = 3; }
-      else if (count <= 12) { cols = 4; rows = 3; }
-      else if (count <= 16) { cols = 4; rows = 4; }
-      else {
-        cols = Math.ceil(Math.sqrt(count));
-        rows = Math.ceil(count / cols);
-      }
-    } else {
-      // Focus Mode Grid Logic
-      // We use the effectiveCount to determine the grid size
-      // ensuring we have enough space for the 2x2 hero + other items.
-      cols = Math.ceil(Math.sqrt(effectiveCount));
-      rows = Math.ceil(effectiveCount / cols);
-    }
-
-    return { cols, rows };
-  };
-
-  const { cols, rows } = calculateGridDims(streams.length, !!focusedStreamId);
-
   // Responsive Layout Logic
   const [containerSize, setContainerSize] = useState({ width: window.innerWidth, height: window.innerHeight });
 
@@ -189,13 +146,64 @@ function Dashboard() {
 
   // Disable normal focus mode when on mobile portrait, it's handled separately
   const isPortraitFocusMode = !isMobilePortrait && isPortrait && !!focusedStreamId;
+  const isDesktopPortraitUnfocused = !isMobilePortrait && isPortrait && !focusedStreamId;
+
+  // Grid Calculation
+  const calculateGridDims = (count, hasFocus) => {
+    if (count === 0) return { cols: 1, rows: 1 };
+
+    let effectiveCount = count;
+
+    // If a stream is focused, it takes up 2x2 (4 slots).
+    // The original stream count included the focused item (1 slot).
+    // So we need to add 3 extra virtual slots to accommodate the expansion.
+    if (hasFocus) {
+      effectiveCount = count + 3;
+    }
+
+    let cols = 1;
+    let rows = 1;
+
+    if (!hasFocus) {
+      if (!isMobilePortrait && isPortrait) {
+        // Unfocused Desktop Portrait (Half Screen)
+        // Force 2 columns max so videos aren't too tiny
+        cols = count === 1 ? 1 : 2;
+        rows = Math.ceil(count / cols);
+      } else {
+        // Standard Balanced Grid Logic (Full Screen Desktop or Mobile Landscape)
+        if (count === 1) { cols = 1; rows = 1; }
+        else if (count === 2) { cols = 2; rows = 1; }
+        else if (count <= 4) { cols = 2; rows = 2; }
+        else if (count <= 6) { cols = 3; rows = 2; }
+        else if (count <= 8) { cols = 4; rows = 2; }
+        else if (count <= 9) { cols = 3; rows = 3; }
+        else if (count <= 12) { cols = 4; rows = 3; }
+        else if (count <= 16) { cols = 4; rows = 4; }
+        else {
+          cols = Math.ceil(Math.sqrt(count));
+          rows = Math.ceil(count / cols);
+        }
+      }
+    } else {
+      // Focus Mode Grid Logic
+      // We use the effectiveCount to determine the grid size
+      // ensuring we have enough space for the 2x2 hero + other items.
+      cols = Math.ceil(Math.sqrt(effectiveCount));
+      rows = Math.ceil(effectiveCount / cols);
+    }
+
+    return { cols, rows };
+  };
+
+  const { cols, rows } = calculateGridDims(streams.length, !!focusedStreamId);
 
   const screenRatio = availableWidth / availableHeight;
   const gridRatio = (cols * 16) / (rows * 9);
 
   let gridStyle = {};
 
-  if (isMobilePortrait || isPortraitFocusMode) {
+  if (isMobilePortrait || isPortraitFocusMode || isDesktopPortraitUnfocused) {
     // In these modes, we override standard grid styles.
     // The main container will handle this through specific CSS classes.
     // We just need to make sure we don't apply the inline styles that would break it.
@@ -236,7 +244,7 @@ function Dashboard() {
       />
 
       <main
-        className={`video-layout-container ${isPanelOpen ? 'panel-open' : ''} ${isPortraitFocusMode ? 'portrait-focus-mode-parent' : ''} ${isMobilePortrait ? 'mobile-portrait-parent' : ''}`}
+        className={`video-layout-container ${isPanelOpen ? 'panel-open' : ''} ${isPortraitFocusMode ? 'portrait-focus-mode-parent' : ''} ${isMobilePortrait ? 'mobile-portrait-parent' : ''} ${isDesktopPortraitUnfocused ? 'desktop-portrait-unfocused-parent' : ''}`}
       >
         {streams.length === 0 && (
           <div className="empty-state">
@@ -246,7 +254,7 @@ function Dashboard() {
         )}
 
         {streams.length > 0 && (
-          <div className={`auto-grid-container ${isPortraitFocusMode ? 'portrait-focus-mode' : ''} ${isMobilePortrait ? 'mobile-portrait-mode' : ''}`} style={gridStyle}>
+          <div className={`auto-grid-container ${isPortraitFocusMode ? 'portrait-focus-mode' : ''} ${isMobilePortrait ? 'mobile-portrait-mode' : ''} ${isDesktopPortraitUnfocused ? 'desktop-portrait-unfocused-mode' : ''}`} style={gridStyle}>
             {streams.map((stream) => {
               // Ignore user focus if we are in mobile portrait mode
               const isFocused = !isMobilePortrait && stream.id === focusedStreamId;
