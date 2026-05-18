@@ -183,17 +183,21 @@ function Dashboard() {
   const availableWidth = isPanelOpen ? containerSize.width - panelWidth : containerSize.width;
   const availableHeight = containerSize.height;
 
-  const isPortrait = availableWidth < availableHeight || availableWidth < 1024;
-  const isPortraitFocusMode = isPortrait && !!focusedStreamId;
+  const isMobilePortrait = availableWidth < 600 && availableHeight > availableWidth;
+  // Use aspect ratio check (1.2) to detect desktop half-screens without capturing mobile landscape
+  const isPortrait = availableWidth < availableHeight || (availableWidth / availableHeight < 1.2);
+
+  // Disable normal focus mode when on mobile portrait, it's handled separately
+  const isPortraitFocusMode = !isMobilePortrait && isPortrait && !!focusedStreamId;
 
   const screenRatio = availableWidth / availableHeight;
   const gridRatio = (cols * 16) / (rows * 9);
 
   let gridStyle = {};
 
-  if (isPortraitFocusMode) {
-    // In portrait focus mode, we override standard grid styles.
-    // The main container will handle this through a specific CSS class.
+  if (isMobilePortrait || isPortraitFocusMode) {
+    // In these modes, we override standard grid styles.
+    // The main container will handle this through specific CSS classes.
     // We just need to make sure we don't apply the inline styles that would break it.
     gridStyle = {};
   } else {
@@ -232,7 +236,7 @@ function Dashboard() {
       />
 
       <main
-        className={`video-layout-container ${isPanelOpen ? 'panel-open' : ''} ${isPortraitFocusMode ? 'portrait-focus-mode-parent' : ''}`}
+        className={`video-layout-container ${isPanelOpen ? 'panel-open' : ''} ${isPortraitFocusMode ? 'portrait-focus-mode-parent' : ''} ${isMobilePortrait ? 'mobile-portrait-parent' : ''}`}
       >
         {streams.length === 0 && (
           <div className="empty-state">
@@ -242,9 +246,10 @@ function Dashboard() {
         )}
 
         {streams.length > 0 && (
-          <div className={`auto-grid-container ${isPortraitFocusMode ? 'portrait-focus-mode' : ''}`} style={gridStyle}>
+          <div className={`auto-grid-container ${isPortraitFocusMode ? 'portrait-focus-mode' : ''} ${isMobilePortrait ? 'mobile-portrait-mode' : ''}`} style={gridStyle}>
             {streams.map((stream) => {
-              const isFocused = stream.id === focusedStreamId;
+              // Ignore user focus if we are in mobile portrait mode
+              const isFocused = !isMobilePortrait && stream.id === focusedStreamId;
 
               let cellStyle = {
                 gridColumn: isFocused ? 'span 2' : 'auto',
@@ -253,10 +258,16 @@ function Dashboard() {
               };
 
               if (isPortraitFocusMode) {
-                // In portrait focus mode, styling is handled primarily via CSS classes
-                // but we clear the inline grid styles to let CSS take over.
+                // In portrait focus mode, explicitly set grid column to span full width
+                // to guarantee the focused video stays alone at the top
                 cellStyle = {
+                  gridColumn: isFocused ? '1 / -1' : 'auto',
+                  gridRow: 'auto',
                   order: isFocused ? -1 : 1 // focused item goes to top (-1), others follow naturally
+                };
+              } else if (isMobilePortrait) {
+                cellStyle = {
+                  order: 0 // In mobile portrait, maintain natural order
                 };
               }
 
