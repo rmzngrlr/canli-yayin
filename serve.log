@@ -1,0 +1,16 @@
+npm warn exec The following package was not found and will be installed: serve@14.2.6
+ INFO  Accepting connections at http://localhost:3000
+ HTTP  5/19/2026 2:22:22 PM ::1 GET /
+ HTTP  5/19/2026 2:22:22 PM ::1 Returned 200 in 21 ms
+ HTTP  5/19/2026 2:22:22 PM ::1 GET /assets/index-TPpl0r0w.js
+ HTTP  5/19/2026 2:22:22 PM ::1 GET /assets/index-DAJr1lU2.css
+ HTTP  5/19/2026 2:22:22 PM ::1 Returned 200 in 12 ms
+ HTTP  5/19/2026 2:22:22 PM ::1 Returned 200 in 19 ms
+ HTTP  5/19/2026 2:22:22 PM ::1 GET /
+ HTTP  5/19/2026 2:22:22 PM ::1 Returned 200 in 1 ms
+ HTTP  5/19/2026 2:22:22 PM ::1 GET /assets/index-TPpl0r0w.js
+ HTTP  5/19/2026 2:22:22 PM ::1 GET /assets/index-DAJr1lU2.css
+ HTTP  5/19/2026 2:22:22 PM ::1 Returned 200 in 3 ms
+ HTTP  5/19/2026 2:22:22 PM ::1 Returned 200 in 2 ms
+
+ INFO  Gracefully shutting down. Please wait...

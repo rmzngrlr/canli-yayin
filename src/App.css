@@ -733,20 +733,30 @@ body, html, #root {
   overflow-y: auto; /* It gets its own scrollbar */
   display: grid;
   grid-template-columns: 1fr 1fr; /* 2 columns side by side */
+  grid-auto-rows: max-content; /* Row height determined by content aspect-ratio */
   align-content: start; /* Align items to the top, prevents vertical stretching gap */
   gap: 0; /* Align neatly */
 }
 
 .scrollable-grid-container .video-cell {
   width: 100%;
-  height: auto;
+  height: auto; /* Ensure height naturally follows aspect-ratio */
   aspect-ratio: 16 / 9; /* Small items perfectly keep 16:9 ratio to fix alignment */
+  display: block; /* Disable any flex defaults on the cell */
 }
 
 .scrollable-grid-container .stream-player-container {
   position: relative;
   width: 100%;
   height: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+/* Ensure the wrapper content doesn't break aspect ratio bounds */
+.scrollable-grid-container .video-content {
+  width: 100%;
+  height: 100%;
+  position: relative;
 }
 
 /* --- DESKTOP PORTRAIT UNFOCUSED MODE --- */
