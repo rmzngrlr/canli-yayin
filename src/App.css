@@ -702,6 +702,8 @@ body, html, #root {
 .video-layout-container.portrait-focus-mode-parent {
   display: flex;
   flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
   overflow: hidden; /* Hide main overflow */
   height: 100%;
   width: 100%;
@@ -711,6 +713,7 @@ body, html, #root {
 /* Top focused video stays fixed */
 .video-cell.focused-top {
   width: 100%;
+  height: auto; /* Override height: 100% from .video-cell to fix huge black gaps */
   aspect-ratio: 16 / 9; /* Keep the 16:9 ratio */
   flex-shrink: 0; /* Prevent it from shrinking */
   box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
@@ -726,6 +729,7 @@ body, html, #root {
 /* Scrollable container for the smaller videos below */
 .scrollable-grid-container {
   flex: 1; /* Takes up remaining height below the focused video */
+  min-height: 0; /* Allow scrolling inside flex column */
   overflow-y: auto; /* It gets its own scrollbar */
   display: grid;
   grid-template-columns: 1fr 1fr; /* 2 columns side by side */
