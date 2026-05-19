@@ -698,41 +698,48 @@ body, html, #root {
 
 /* --- PORTRAIT FOCUS MODE --- */
 
-/* Allow main container to scroll when in portrait focus mode */
+/* Main container is flex column, takes full height, doesn't scroll itself */
 .video-layout-container.portrait-focus-mode-parent {
-  display: block; /* Disable flex centering */
-  overflow-y: auto; /* Allow vertical scrolling */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden; /* Hide main overflow */
   height: 100%;
-  position: relative;
+  width: 100%;
+  background-color: #000;
 }
 
-.auto-grid-container.portrait-focus-mode {
-  display: grid !important;
-  grid-template-columns: 1fr 1fr !important; /* 2 columns below the focused item */
-  grid-auto-rows: auto !important;
-  width: 100% !important;
-  height: max-content !important; /* Expand to fit content so parent can scroll */
-  gap: 0 !important;
-  aspect-ratio: auto !important; /* Clear inline aspect ratio */
-}
-
-.auto-grid-container.portrait-focus-mode .video-cell {
-  width: 100% !important;
-  height: auto !important;
-  aspect-ratio: 16 / 9 !important; /* Ensure items naturally maintain 16:9 ratio */
-  /* Remove display: block!important, inherit flex to center content */
-}
-
-.auto-grid-container.portrait-focus-mode .video-cell.focused {
-  grid-column: 1 / -1 !important; /* Span across all columns (full width) */
-  /* order is handled inline in React: order: -1 */
-  position: sticky !important; /* Make focused video stick to top */
-  top: 0;
+/* Top focused video stays fixed */
+.video-cell.focused-top {
+  width: 100%;
+  aspect-ratio: 16 / 9; /* Keep the 16:9 ratio */
+  flex-shrink: 0; /* Prevent it from shrinking */
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
   z-index: 10;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5); /* Add slight shadow when scrolling under */
 }
 
-.auto-grid-container.portrait-focus-mode .stream-player-container {
+.video-cell.focused-top .stream-player-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* Scrollable container for the smaller videos below */
+.scrollable-grid-container {
+  flex: 1; /* Takes up remaining height below the focused video */
+  overflow-y: auto; /* It gets its own scrollbar */
+  display: grid;
+  grid-template-columns: 1fr 1fr; /* 2 columns side by side */
+  align-content: start; /* Align items to the top, prevents vertical stretching gap */
+  gap: 0; /* Align neatly */
+}
+
+.scrollable-grid-container .video-cell {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9; /* Small items perfectly keep 16:9 ratio to fix alignment */
+}
+
+.scrollable-grid-container .stream-player-container {
   position: relative;
   width: 100%;
   height: 100%;

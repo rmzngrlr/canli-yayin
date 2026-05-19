@@ -253,8 +253,45 @@ function Dashboard() {
           </div>
         )}
 
-        {streams.length > 0 && (
-          <div className={`auto-grid-container ${isPortraitFocusMode ? 'portrait-focus-mode' : ''} ${isMobilePortrait ? 'mobile-portrait-mode' : ''} ${isDesktopPortraitUnfocused ? 'desktop-portrait-unfocused-mode' : ''}`} style={gridStyle}>
+        {streams.length > 0 && isPortraitFocusMode ? (
+          // In Portrait Focus Mode, split the focused video and the rest
+          <>
+            {/* Top Fixed Video */}
+            {streams.filter(s => s.id === focusedStreamId).map((stream) => (
+              <div key={stream.id} className="video-cell focused-top">
+                <div className="video-content">
+                  <StreamPlayer
+                    streamKey={stream.id}
+                    streamType={stream.type}
+                    streamUrl={stream.url}
+                    label={stream.name}
+                    isFocused={true}
+                    onToggleFocus={() => toggleFocus(stream.id)}
+                  />
+                </div>
+              </div>
+            ))}
+
+            {/* Bottom Scrollable Area for smaller videos */}
+            <div className="scrollable-grid-container">
+              {streams.filter(s => s.id !== focusedStreamId).map((stream) => (
+                <div key={stream.id} className="video-cell">
+                  <div className="video-content">
+                    <StreamPlayer
+                      streamKey={stream.id}
+                      streamType={stream.type}
+                      streamUrl={stream.url}
+                      label={stream.name}
+                      isFocused={false}
+                      onToggleFocus={() => toggleFocus(stream.id)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : streams.length > 0 && (
+          <div className={`auto-grid-container ${isMobilePortrait ? 'mobile-portrait-mode' : ''} ${isDesktopPortraitUnfocused ? 'desktop-portrait-unfocused-mode' : ''}`} style={gridStyle}>
             {streams.map((stream) => {
               // Ignore user focus if we are in mobile portrait mode
               const isFocused = !isMobilePortrait && stream.id === focusedStreamId;
@@ -265,15 +302,7 @@ function Dashboard() {
                 order: isFocused ? -1 : 0
               };
 
-              if (isPortraitFocusMode) {
-                // In portrait focus mode, explicitly set grid column to span full width
-                // to guarantee the focused video stays alone at the top
-                cellStyle = {
-                  gridColumn: isFocused ? '1 / -1' : 'auto',
-                  gridRow: 'auto',
-                  order: isFocused ? -1 : 1 // focused item goes to top (-1), others follow naturally
-                };
-              } else if (isMobilePortrait) {
+              if (isMobilePortrait) {
                 cellStyle = {
                   order: 0 // In mobile portrait, maintain natural order
                 };
