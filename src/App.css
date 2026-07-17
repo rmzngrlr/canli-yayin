@@ -485,6 +485,17 @@ body, html, #root {
   background: #000;
 }
 
+.stream-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #888;
+  font-size: 0.85rem;
+  background: #000;
+}
+
 .stream-player-container iframe {
   position: absolute;
   top: 0;

@@ -37,25 +37,23 @@ export const parseStreamUrl = async (url) => {
     return { type: 'youtube', id: url, url: `https://www.youtube.com/watch?v=${url}` };
   }
 
-  // Hızlı Erişim (Fast Path) - YouTube tabanlı kanalların web siteleri.
-  // NOT: YouTube canlı yayın video ID'leri, kanal yeni bir yayın başlattığında
-  // değişebilir. Bozulursa ID'leri güncelleyin veya doğrudan YouTube linkini yapıştırın.
+  // Hızlı Erişim (Fast Path) - YouTube canlı yayınlı kanalların web siteleri.
+  // Kanal ID'si döndürülür; oynatıcı güncel canlı video id'sini /api/youtube-live
+  // ile çözer, böylece video id değişse bile bozulmaz.
   const youtubeFastPath = {
-    'tv100.com/canli': '4WSvLRk83-c',
-    '24tv.com.tr': '6B-nPOdP720',
-    'szctv.com.tr': 'ztmY_cCtUl0',
-    'sozcu.com.tr/sozcu-televizyonu': 'ztmY_cCtUl0',
-    'haberglobal.com.tr/canli': 'EqoCJ8BPxtE',
-    // CNN Türk / A Haber: HLS kaynakları imzalı token / bozuk adres nedeniyle
-    // güvenilir değil; resmi YouTube canlı yayınları kullanılıyor.
-    // (NTV'nin YouTube canlı yayını gömmeye kapalı olduğu için HLS'te kaldı.)
-    'cnnturk.com/canli-yayin': '1UwxQ5y_wOU',
-    'ahaber.com.tr': 'L7j6ZtkW8gg'
+    'tv100.com/canli': 'UCndsdUW_oPLqpQJY9J8oIRg',
+    '24tv.com.tr': 'UCN7VYCsI4Lx1-J4_BtjoWUA',
+    'szctv.com.tr': 'UCOulx_rep5O4i9y6AyDqVvw',
+    'sozcu.com.tr/sozcu-televizyonu': 'UCOulx_rep5O4i9y6AyDqVvw',
+    'haberglobal.com.tr/canli': 'UCtc-a9ZUIg0_5HpsPxEO7Qg',
+    'cnnturk.com/canli-yayin': 'UCV6zcRug6Hqp1UX_FdyUeBg',
+    'ahaber.com.tr': 'UCKQhfw-lzz0uKnE1fY1PsAA',
+    'halktv.com.tr/canli-yayin': 'UCf_ResXZzE-o18zACUEmyvQ'
   };
 
-  for (const [key, videoId] of Object.entries(youtubeFastPath)) {
+  for (const [key, channelId] of Object.entries(youtubeFastPath)) {
     if (url.includes(key)) {
-      return { type: 'youtube', id: videoId, url: `https://www.youtube.com/watch?v=${videoId}` };
+      return { type: 'youtube', id: channelId, url: `https://www.youtube.com/channel/${channelId}/live` };
     }
   }
 
@@ -65,15 +63,11 @@ export const parseStreamUrl = async (url) => {
     'trt1.com.tr/canli-izle': 'https://tv-trt1.medya.trt.com.tr/master.m3u8',
     // TGRT Haber - CORS uyumlu, doğrudan oynatılır.
     'tgrthaber.com/canli-yayin': 'https://canli.tgrthaber.com/tgrt.m3u8',
-    // NTV: daioncdn, /api/stream-proxy üzerinden gider (dogus playlist'i sunucu
-    // domaininde CORS vermiyor; segmentler ercdn'den doğrudan yüklenir).
+    // NTV / Habertürk: daioncdn, YouTube gömme kapalı; playlist + segment
+    // /api/stream-proxy üzerinden gider (CDN CORS vermiyor).
     'ntv.com.tr/canli-yayin': 'https://dogus.daioncdn.net/ntv/ntv.m3u8?ce=3',
-    // Haberturk: needs the app id param, and its playlists lack CORS
-    // (routed through /api/stream-proxy by StreamPlayer).
     'haberturk.com/canliyayin': 'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b',
-    'haberturk.com/canli-yayin': 'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b',
-    // Halk TV: daioncdn, app id param + proxy gerekir.
-    'halktv.com.tr/canli-yayin': 'https://halktv.daioncdn.net/halktv/halktv.m3u8?app=c86957d3-74a7-44da-9ad2-dc358c769609'
+    'haberturk.com/canli-yayin': 'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b'
   };
 
   for (const [key, streamLink] of Object.entries(fastPathTokens)) {

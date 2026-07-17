@@ -3,17 +3,41 @@ import { Maximize2, Minimize2 } from 'lucide-react';
 import { getEmbedUrl } from '../utils/stream';
 import Hls from 'hls.js';
 
-// Reliable same-origin proxy for stream playlists whose CDN does not send CORS
-// headers (see server/src/routes/proxy.ts). Replaces the flaky public codetabs
-// proxy. Only playlists (.m3u8) from these hosts are routed through the proxy;
-// segments and CORS-friendly channels (TRT, TGRT, A Haber) load directly.
+// Reliable same-origin proxy for stream playlists/segments whose CDN does not
+// send CORS headers for arbitrary origins (see server/src/routes/proxy.ts).
+// Both playlists (.m3u8) and segments (.ts) from these hosts are routed through
+// the proxy; CORS-friendly channels (TRT, TGRT) load directly.
 const STREAM_PROXY = '/api/stream-proxy?url=';
 const PROXIED_HOSTS = ['daioncdn.net', 'duhnet.tv'];
 const needsProxy = (u) => !!u && PROXIED_HOSTS.some((host) => u.includes(host));
 
+// A youtube stream stored as a channel (.../channel/UC.../live) resolves its
+// current live video id at runtime, so a rotated id never breaks the panel.
+const getYoutubeChannelId = (url) => {
+  const m = url && url.match(/\/channel\/(UC[\w-]{22})/);
+  return m ? m[1] : null;
+};
+
 const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus }) => {
   const [isHovered, setIsHovered] = useState(false);
+  const [liveVideoId, setLiveVideoId] = useState(null);
   const videoRef = useRef(null);
+
+  const ytChannelId = streamType === 'youtube' ? getYoutubeChannelId(streamUrl) : null;
+  // For channel-based youtube: use the resolved live id. Otherwise the stored id.
+  const youtubeVideoId = ytChannelId ? liveVideoId : streamKey;
+
+  // Resolve the channel's current live video id from the backend.
+  useEffect(() => {
+    if (!ytChannelId) return;
+    let cancelled = false;
+    setLiveVideoId(null);
+    fetch(`/api/youtube-live?channel=${encodeURIComponent(ytChannelId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancelled && d && d.videoId) setLiveVideoId(d.videoId); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [ytChannelId]);
 
   useEffect(() => {
     let hls;
@@ -79,6 +103,19 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
 
               loader.load(context, config, customCallbacks);
             };
+          },
+          fLoader: function (config) {
+            let loader = new Hls.DefaultConfig.loader(config);
+            this.abort = () => loader.abort();
+            this.destroy = () => loader.destroy();
+            this.load = (context, config, callbacks) => {
+              // Proxy segment (.ts) requests for CDNs that lack CORS for
+              // arbitrary origins (daioncdn segment hosts, e.g. dogus-live).
+              if (needsProxy(context.url) && !context.url.startsWith(STREAM_PROXY)) {
+                context.url = `${STREAM_PROXY}${encodeURIComponent(context.url)}`;
+              }
+              loader.load(context, config, callbacks);
+            };
           }
         });
         hls.loadSource(streamUrl);
@@ -113,12 +150,16 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
       onMouseLeave={() => setIsHovered(false)}
     >
       {streamType === 'youtube' ? (
-        <iframe
-          src={getEmbedUrl(streamKey)}
-          title={`YouTube Stream ${streamKey}`}
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          allowFullScreen
-        ></iframe>
+        youtubeVideoId ? (
+          <iframe
+            src={getEmbedUrl(youtubeVideoId)}
+            title={`YouTube Stream ${youtubeVideoId}`}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+          ></iframe>
+        ) : (
+          <div className="stream-loading">Canlı yayın yükleniyor…</div>
+        )
       ) : (
         <video
           ref={videoRef}
