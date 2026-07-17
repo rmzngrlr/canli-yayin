@@ -3,11 +3,13 @@
 // NOT: YouTube video ID'leri yayın yenilenince, daioncdn `app=` GUID'leri ve
 // bazı CDN adresleri zamanla değişebilir; bozulursa buradan güncelleyin.
 export const PRESET_CHANNELS = [
-  { name: 'A Haber',      type: 'hls',     url: 'https://trv.live.turkuvazteknoloji.com/ahaber/ahaber.smil/playlist.m3u8' },
+  // A Haber / CNN Türk / NTV: HLS kaynakları imzalı token / bozuk adres / sunucuda
+  // siyah ekran sorunları verdiğinden resmi YouTube canlı yayınları kullanılıyor.
+  { name: 'A Haber',      type: 'youtube', id: 'L7j6ZtkW8gg' },
   { name: 'TRT Haber',    type: 'hls',     url: 'https://tv-trthaber.medya.trt.com.tr/master.m3u8' },
-  { name: 'CNN TÜRK',     type: 'hls',     url: 'https://live.duhnet.tv/S2/HLS_LIVE/cnnturknp/playlist.m3u8' },
+  { name: 'CNN TÜRK',     type: 'youtube', id: '1UwxQ5y_wOU' },
   { name: 'Habertürk',    type: 'hls',     url: 'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b' },
-  { name: 'NTV',          type: 'hls',     url: 'https://dogus.daioncdn.net/ntv/ntv.m3u8?ce=3' },
+  { name: 'NTV',          type: 'youtube', id: 'pqq5c6k70kk' },
   { name: 'tv100',        type: 'youtube', id: '4WSvLRk83-c' },
   { name: '24 TV',        type: 'youtube', id: '6B-nPOdP720' },
   { name: 'Halk TV',      type: 'hls',     url: 'https://halktv.daioncdn.net/halktv/halktv.m3u8?app=c86957d3-74a7-44da-9ad2-dc358c769609' },
