@@ -3,9 +3,9 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { getDb } from '../db';
 import { authenticate, AuthRequest } from '../middleware/authMiddleware';
+import { JWT_SECRET } from '../config';
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || '__REDACTED_SECRET__';
 
 router.post('/register', async (req: Request, res: Response): Promise<void> => {
     try {

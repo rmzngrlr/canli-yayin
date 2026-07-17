@@ -7,10 +7,10 @@ services:
     container_name: xserver
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: __REDACTED_SECRET__
-      MYSQL_DATABASE: cctv_db
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${DB_NAME:-cctv_db}
       MYSQL_USER: cctv_user
-      MYSQL_PASSWORD: __REDACTED_SECRET__
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
     ports:
       - "3306:3306"
     volumes:
@@ -31,9 +31,9 @@ services:
       - PORT=3006
       - DB_HOST=xserver
       - DB_USER=root
-      - DB_PASSWORD=__REDACTED_SECRET__
-      - DB_NAME=cctv_db
-      - JWT_SECRET=__REDACTED_SECRET__
+      - DB_PASSWORD=${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+      - DB_NAME=${DB_NAME:-cctv_db}
+      - JWT_SECRET=${JWT_SECRET:?set JWT_SECRET in .env}
 
   # 3. React Frontend Kutusu (Nginx)
   frontend:

@@ -8,10 +8,17 @@ let dbInstance: mysql.Pool | null = null;
 export const getDb = async () => {
     if (dbInstance) return dbInstance;
 
+    if (!process.env.DB_PASSWORD) {
+        throw new Error(
+            'DB_PASSWORD is not set. Refusing to start with an insecure default. ' +
+            'Set the database password in the environment (see .env.example).'
+        );
+    }
+
     dbInstance = mysql.createPool({
         host: process.env.DB_HOST || 'xserver',
         user: process.env.DB_USER || 'root',
-        password: process.env.DB_PASSWORD || '__REDACTED_SECRET__',
+        password: process.env.DB_PASSWORD,
         database: process.env.DB_NAME || 'cctv_db'
     });
 
