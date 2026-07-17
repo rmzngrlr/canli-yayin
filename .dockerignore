@@ -1,0 +1,10 @@
+node_modules
+server/node_modules
+dist
+.git
+.gitignore
+*.log
+.env
+.env.*
+!.env.example
+seed_ovencomer_streams.sql
