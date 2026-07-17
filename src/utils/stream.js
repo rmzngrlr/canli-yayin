@@ -46,9 +46,9 @@ export const parseStreamUrl = async (url) => {
     'szctv.com.tr': 'ztmY_cCtUl0',
     'sozcu.com.tr/sozcu-televizyonu': 'ztmY_cCtUl0',
     'haberglobal.com.tr/canli': 'EqoCJ8BPxtE',
-    // NTV / CNN Türk / A Haber: HLS kaynakları imzalı token / bozuk adres
-    // nedeniyle güvenilir değil; resmi YouTube canlı yayınları kullanılıyor.
-    'ntv.com.tr/canli-yayin': 'pqq5c6k70kk',
+    // CNN Türk / A Haber: HLS kaynakları imzalı token / bozuk adres nedeniyle
+    // güvenilir değil; resmi YouTube canlı yayınları kullanılıyor.
+    // (NTV'nin YouTube canlı yayını gömmeye kapalı olduğu için HLS'te kaldı.)
     'cnnturk.com/canli-yayin': '1UwxQ5y_wOU',
     'ahaber.com.tr': 'L7j6ZtkW8gg'
   };
@@ -65,6 +65,9 @@ export const parseStreamUrl = async (url) => {
     'trt1.com.tr/canli-izle': 'https://tv-trt1.medya.trt.com.tr/master.m3u8',
     // TGRT Haber - CORS uyumlu, doğrudan oynatılır.
     'tgrthaber.com/canli-yayin': 'https://canli.tgrthaber.com/tgrt.m3u8',
+    // NTV: daioncdn, /api/stream-proxy üzerinden gider (dogus playlist'i sunucu
+    // domaininde CORS vermiyor; segmentler ercdn'den doğrudan yüklenir).
+    'ntv.com.tr/canli-yayin': 'https://dogus.daioncdn.net/ntv/ntv.m3u8?ce=3',
     // Haberturk: needs the app id param, and its playlists lack CORS
     // (routed through /api/stream-proxy by StreamPlayer).
     'haberturk.com/canliyayin': 'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b',
