@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Maximize, Minimize, Settings, Tv, Check } from 'lucide-react';
+import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Maximize, Minimize, Settings, Tv, Check, ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { parseStreamUrl } from '../utils/stream';
 import { PRESET_CHANNELS, resolveChannel } from '../utils/channels';
@@ -11,6 +11,7 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
   const [error, setError] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isPresetsOpen, setIsPresetsOpen] = useState(false);
 
   // Toggle Fullscreen
   const toggleFullscreen = () => {
@@ -175,37 +176,56 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
         {error && <div className="error-msg">{error}</div>}
       </form>
 
-      <div className="preset-section">
-        <div className="preset-header">
-          <h3><Tv size={16} /> Hazır Kanallar</h3>
-          <button
-            type="button"
-            className="preset-add-all"
-            onClick={addAllPresets}
-            disabled={remainingPresetCount === 0}
-            title="Tüm kanalları ekle"
-          >
-            {remainingPresetCount === 0 ? 'Tümü Ekli' : `Tümünü Ekle (${remainingPresetCount})`}
-          </button>
-        </div>
-        <div className="preset-grid">
-          {PRESET_CHANNELS.map((ch) => {
-            const added = isPresetAdded(ch);
-            return (
-              <button
-                key={ch.name}
-                type="button"
-                className={`preset-chip ${added ? 'added' : ''}`}
-                onClick={() => addPreset(ch)}
-                disabled={added}
-                title={added ? `${ch.name} zaten ekli` : `${ch.name} ekle`}
-              >
-                {added ? <Check size={14} /> : <Plus size={14} />}
-                <span>{ch.name}</span>
-              </button>
-            );
-          })}
-        </div>
+      <div className={`preset-section ${isPresetsOpen ? 'open' : ''}`}>
+        <button
+          type="button"
+          className="preset-toggle"
+          onClick={() => setIsPresetsOpen((o) => !o)}
+          aria-expanded={isPresetsOpen}
+        >
+          <span className="preset-toggle-label">
+            <Tv size={15} /> Hazır Kanallar
+          </span>
+          <span className="preset-toggle-right">
+            {remainingPresetCount > 0 && (
+              <span className="preset-badge">{remainingPresetCount}</span>
+            )}
+            <ChevronDown size={16} className="preset-chevron" />
+          </span>
+        </button>
+
+        {isPresetsOpen && (
+          <div className="preset-body">
+            <div className="preset-grid">
+              {PRESET_CHANNELS.map((ch) => {
+                const added = isPresetAdded(ch);
+                return (
+                  <button
+                    key={ch.name}
+                    type="button"
+                    className={`preset-chip ${added ? 'added' : ''}`}
+                    onClick={() => addPreset(ch)}
+                    disabled={added}
+                    title={added ? `${ch.name} zaten ekli` : `${ch.name} ekle`}
+                  >
+                    <span className="preset-chip-icon">
+                      {added ? <Check size={13} /> : <Plus size={13} />}
+                    </span>
+                    <span>{ch.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className="preset-add-all"
+              onClick={addAllPresets}
+              disabled={remainingPresetCount === 0}
+            >
+              {remainingPresetCount === 0 ? 'Tüm kanallar ekli' : `Tümünü Ekle (${remainingPresetCount})`}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="stream-list">
