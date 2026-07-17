@@ -1,7 +1,8 @@
 import React, { useState, useRef } from 'react';
-import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Maximize, Minimize, Settings } from 'lucide-react';
+import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Maximize, Minimize, Settings, Tv, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { parseStreamUrl } from '../utils/stream';
+import { PRESET_CHANNELS, resolveChannel } from '../utils/channels';
 
 const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, onClose }) => {
   const [inputUrl, setInputUrl] = useState('');
@@ -91,6 +92,21 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
     setError('');
   };
 
+  // Hazır kanalları tek tıkla ekleme
+  const isPresetAdded = (ch) => streams.some((s) => s.id === resolveChannel(ch).id);
+
+  const addPreset = (ch) => {
+    const s = resolveChannel(ch);
+    if (streams.some((x) => x.id === s.id)) return;
+    onAdd(s.id, s.name, s.url, s.type);
+  };
+
+  const addAllPresets = () => {
+    PRESET_CHANNELS.forEach((ch) => addPreset(ch));
+  };
+
+  const remainingPresetCount = PRESET_CHANNELS.filter((ch) => !isPresetAdded(ch)).length;
+
   // DnD Handlers
   const handleSort = () => {
     // Duplicate items
@@ -158,6 +174,39 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
         </div>
         {error && <div className="error-msg">{error}</div>}
       </form>
+
+      <div className="preset-section">
+        <div className="preset-header">
+          <h3><Tv size={16} /> Hazır Kanallar</h3>
+          <button
+            type="button"
+            className="preset-add-all"
+            onClick={addAllPresets}
+            disabled={remainingPresetCount === 0}
+            title="Tüm kanalları ekle"
+          >
+            {remainingPresetCount === 0 ? 'Tümü Ekli' : `Tümünü Ekle (${remainingPresetCount})`}
+          </button>
+        </div>
+        <div className="preset-grid">
+          {PRESET_CHANNELS.map((ch) => {
+            const added = isPresetAdded(ch);
+            return (
+              <button
+                key={ch.name}
+                type="button"
+                className={`preset-chip ${added ? 'added' : ''}`}
+                onClick={() => addPreset(ch)}
+                disabled={added}
+                title={added ? `${ch.name} zaten ekli` : `${ch.name} ekle`}
+              >
+                {added ? <Check size={14} /> : <Plus size={14} />}
+                <span>{ch.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       <div className="stream-list">
         <h3>Ekli Yayınlar ({streams.length})</h3>

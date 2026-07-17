@@ -3,6 +3,14 @@ import { Maximize2, Minimize2 } from 'lucide-react';
 import { getEmbedUrl } from '../utils/stream';
 import Hls from 'hls.js';
 
+// Reliable same-origin proxy for stream playlists whose CDN does not send CORS
+// headers (see server/src/routes/proxy.ts). Replaces the flaky public codetabs
+// proxy. Only playlists (.m3u8) from these hosts are routed through the proxy;
+// segments and CORS-friendly channels (TRT, TGRT, A Haber) load directly.
+const STREAM_PROXY = '/api/stream-proxy?url=';
+const PROXIED_HOSTS = ['daioncdn.net', 'duhnet.tv'];
+const needsProxy = (u) => !!u && PROXIED_HOSTS.some((host) => u.includes(host));
+
 const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus }) => {
   const [isHovered, setIsHovered] = useState(false);
   const videoRef = useRef(null);
@@ -25,9 +33,9 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
             this.abort = () => loader.abort();
             this.destroy = () => loader.destroy();
             this.load = (context, config, callbacks) => {
-              // Proxy requests for Haberturk/daioncdn
+              // Proxy playlist requests for CDNs that lack CORS (daioncdn, duhnet)
               let originalUrl = context.url;
-              if (originalUrl && originalUrl.includes('daioncdn.net')) {
+              if (needsProxy(originalUrl)) {
                 // Determine if this is an m3u8 playlist to apply cache busting
                 let bypassCacheUrl = originalUrl;
                 if (originalUrl.includes('.m3u8')) {
@@ -35,8 +43,8 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
                   bypassCacheUrl = originalUrl + (originalUrl.includes('?') ? '&' : '?') + cacheBuster;
                 }
 
-                if (!originalUrl.startsWith('https://api.codetabs.com/v1/proxy?quest=')) {
-                  context.url = `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(bypassCacheUrl)}`;
+                if (!originalUrl.startsWith(STREAM_PROXY)) {
+                  context.url = `${STREAM_PROXY}${encodeURIComponent(bypassCacheUrl)}`;
                 }
               }
 
@@ -46,10 +54,10 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
               const originalOnSuccess = callbacks.onSuccess;
 
               customCallbacks.onSuccess = function (response, stats, context, networkDetails) {
-                if (response.data && typeof response.data === 'string' && originalUrl.includes('daioncdn.net')) {
+                if (response.data && typeof response.data === 'string' && needsProxy(originalUrl)) {
                   // Get the base URL of the original url (before proxying)
-                  let baseUrl = originalUrl.startsWith('https://api.codetabs.com/v1/proxy?quest=')
-                    ? decodeURIComponent(originalUrl.split('quest=')[1])
+                  let baseUrl = originalUrl.startsWith(STREAM_PROXY)
+                    ? decodeURIComponent(originalUrl.split('url=')[1])
                     : originalUrl;
 
                   // Remove the filename from the base URL

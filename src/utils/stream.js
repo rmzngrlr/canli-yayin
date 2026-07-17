@@ -37,11 +37,42 @@ export const parseStreamUrl = async (url) => {
     return { type: 'youtube', id: url, url: `https://www.youtube.com/watch?v=${url}` };
   }
 
-  // Hızlı Erişim (Fast Path) - Bazı bilindik kanallar için proxy bekleme
+  // Hızlı Erişim (Fast Path) - YouTube tabanlı kanalların web siteleri.
+  // NOT: YouTube canlı yayın video ID'leri, kanal yeni bir yayın başlattığında
+  // değişebilir. Bozulursa ID'leri güncelleyin veya doğrudan YouTube linkini yapıştırın.
+  const youtubeFastPath = {
+    'tv100.com/canli': '4WSvLRk83-c',
+    '24tv.com.tr': '6B-nPOdP720',
+    'szctv.com.tr': 'ztmY_cCtUl0',
+    'sozcu.com.tr/sozcu-televizyonu': 'ztmY_cCtUl0',
+    'haberglobal.com.tr/canli': 'EqoCJ8BPxtE'
+  };
+
+  for (const [key, videoId] of Object.entries(youtubeFastPath)) {
+    if (url.includes(key)) {
+      return { type: 'youtube', id: videoId, url: `https://www.youtube.com/watch?v=${videoId}` };
+    }
+  }
+
+  // Hızlı Erişim (Fast Path) - HLS (.m3u8) yayınlı kanalların web siteleri.
   const fastPathTokens = {
     'trthaber.com/canli-yayin-izle.html': 'https://tv-trthaber.medya.trt.com.tr/master.m3u8',
     'trt1.com.tr/canli-izle': 'https://tv-trt1.medya.trt.com.tr/master.m3u8',
-    'ahaber.com.tr/webtv/canli-yayin': 'https://trv.live.turkuvazteknoloji.com/ahaber/ahaber.smil/playlist.m3u8'
+    // A Haber (Turkuvaz) - CORS uyumlu, doğrudan oynatılır.
+    'ahaber.com.tr/webtv/canli-yayin': 'https://trv.live.turkuvazteknoloji.com/ahaber/ahaber.smil/playlist.m3u8',
+    'ahaber.com.tr/video/canli-yayin': 'https://trv.live.turkuvazteknoloji.com/ahaber/ahaber.smil/playlist.m3u8',
+    // TGRT Haber - CORS uyumlu, doğrudan oynatılır.
+    'tgrthaber.com/canli-yayin': 'https://canli.tgrthaber.com/tgrt.m3u8',
+    // NTV: daioncdn sends CORS headers, so it also plays directly.
+    'ntv.com.tr/canli-yayin': 'https://dogus.daioncdn.net/ntv/ntv.m3u8?ce=3',
+    // Haberturk: needs the app id param, and its playlists lack CORS
+    // (routed through /api/stream-proxy by StreamPlayer).
+    'haberturk.com/canliyayin': 'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b',
+    'haberturk.com/canli-yayin': 'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b',
+    // Halk TV: daioncdn, app id param + proxy gerekir.
+    'halktv.com.tr/canli-yayin': 'https://halktv.daioncdn.net/halktv/halktv.m3u8?app=c86957d3-74a7-44da-9ad2-dc358c769609',
+    // CNN Türk: duhnet CDN, CORS göndermez -> /api/stream-proxy üzerinden gider.
+    'cnnturk.com/canli-yayin': 'https://live.duhnet.tv/S2/HLS_LIVE/cnnturknp/playlist.m3u8'
   };
 
   for (const [key, streamLink] of Object.entries(fastPathTokens)) {

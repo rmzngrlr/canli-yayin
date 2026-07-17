@@ -175,6 +175,88 @@ body, html, #root {
 }
 
 /* Stream List (Sortable) */
+/* --- Hazır Kanallar (Preset Channels) --- */
+.preset-section {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.preset-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.preset-header h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.preset-add-all {
+  background-color: var(--text-primary);
+  color: #000;
+  border: none;
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.preset-add-all:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
+.preset-add-all:disabled {
+  background-color: var(--btn-hover);
+  color: var(--text-secondary);
+  cursor: default;
+}
+
+.preset-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background-color: #000;
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.preset-chip:hover:not(:disabled) {
+  background-color: var(--btn-hover);
+  border-color: var(--text-secondary);
+}
+
+.preset-chip.added {
+  color: var(--text-secondary);
+  border-color: var(--border-color);
+  background-color: rgba(255, 255, 255, 0.04);
+  cursor: default;
+}
+
+.preset-chip.added svg {
+  color: #2ecc71;
+}
+
 .stream-list {
   flex: 1;
   overflow-y: auto;
