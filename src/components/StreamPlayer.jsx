@@ -79,19 +79,6 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
 
               loader.load(context, config, customCallbacks);
             };
-          },
-          fLoader: function (config) {
-            let loader = new Hls.DefaultConfig.loader(config);
-            this.abort = () => loader.abort();
-            this.destroy = () => loader.destroy();
-            this.load = (context, config, callbacks) => {
-              // Proxy segment (.ts) requests for CDNs that lack CORS for
-              // arbitrary origins (daioncdn segment hosts, e.g. dogus-live).
-              if (needsProxy(context.url) && !context.url.startsWith(STREAM_PROXY)) {
-                context.url = `${STREAM_PROXY}${encodeURIComponent(context.url)}`;
-              }
-              loader.load(context, config, callbacks);
-            };
           }
         });
         hls.loadSource(streamUrl);

@@ -2,10 +2,10 @@ import { Router, Request, Response } from 'express';
 
 const router = Router();
 
-// Reliable same-origin proxy for TV streams whose CDN does not send CORS
-// headers for arbitrary origins (daioncdn, duhnet). Both playlists (.m3u8) and
-// segments (.ts) are proxied when the player routes them here, so binary
-// responses must pass through untouched. The allowlist keeps this from
+// Reliable same-origin proxy for TV stream playlists (.m3u8) that do NOT send
+// CORS headers (e.g. Haberturk / ciner.daioncdn.net, CNN Türk / live.duhnet.tv).
+// Segment (.ts) hosts send their own CORS headers, so they are loaded directly
+// by the player and never pass through here. The allowlist keeps this from
 // becoming an open proxy (SSRF).
 const ALLOWED_HOST_SUFFIXES = ['.daioncdn.net', '.duhnet.tv'];
 
@@ -43,8 +43,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
             },
         });
 
-        // Keep binary intact (.ts segments) — do not decode as text.
-        const body = Buffer.from(await upstream.arrayBuffer());
+        const body = await upstream.text();
 
         res.status(upstream.status);
         res.set('Access-Control-Allow-Origin', '*');
