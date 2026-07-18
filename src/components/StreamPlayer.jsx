@@ -3,10 +3,10 @@ import { Maximize2, Minimize2 } from 'lucide-react';
 import { getEmbedUrl } from '../utils/stream';
 import Hls from 'hls.js';
 
-// Reliable same-origin proxy for stream playlists/segments whose CDN does not
-// send CORS headers for arbitrary origins (see server/src/routes/proxy.ts).
-// Both playlists (.m3u8) and segments (.ts) from these hosts are routed through
-// the proxy; CORS-friendly channels (TRT, TGRT) load directly.
+// Reliable same-origin proxy for stream PLAYLISTS whose CDN does not send CORS
+// headers for arbitrary origins (see server/src/routes/proxy.ts). Segments load
+// directly (their hosts are CORS-friendly); proxying segments too was found to
+// break otherwise-working channels, so only playlists are routed here.
 const STREAM_PROXY = '/api/stream-proxy?url=';
 const PROXIED_HOSTS = ['daioncdn.net', 'duhnet.tv'];
 const needsProxy = (u) => !!u && PROXIED_HOSTS.some((host) => u.includes(host));
@@ -102,19 +102,6 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
               };
 
               loader.load(context, config, customCallbacks);
-            };
-          },
-          fLoader: function (config) {
-            let loader = new Hls.DefaultConfig.loader(config);
-            this.abort = () => loader.abort();
-            this.destroy = () => loader.destroy();
-            this.load = (context, config, callbacks) => {
-              // Proxy segment (.ts) requests for CDNs that lack CORS for
-              // arbitrary origins (daioncdn segment hosts, e.g. dogus-live).
-              if (needsProxy(context.url) && !context.url.startsWith(STREAM_PROXY)) {
-                context.url = `${STREAM_PROXY}${encodeURIComponent(context.url)}`;
-              }
-              loader.load(context, config, callbacks);
             };
           }
         });

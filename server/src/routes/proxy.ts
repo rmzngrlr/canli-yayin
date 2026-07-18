@@ -43,8 +43,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
             },
         });
 
-        // Keep binary intact (.ts segments) — do not decode as text.
-        const body = Buffer.from(await upstream.arrayBuffer());
+        const body = await upstream.text();
 
         res.status(upstream.status);
         res.set('Access-Control-Allow-Origin', '*');
