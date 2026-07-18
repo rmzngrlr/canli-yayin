@@ -144,7 +144,16 @@ const resolveViaScrape = async (channel: string): Promise<string | null> => {
                 '-H', 'Cookie: SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg; CONSENT=YES+',
                 `https://www.youtube.com/channel/${channel}/live?bpctr=9999999999&has_verified=1`,
             ],
-            { maxBuffer: 12 * 1024 * 1024, encoding: 'utf8', timeout: 18000 }
+            {
+                maxBuffer: 12 * 1024 * 1024,
+                encoding: 'utf8',
+                timeout: 18000,
+                // KRİTİK: Node process.env'ini curl'e GEÇİRME. Backend env'inde curl'ü
+                // YouTube consent sayfasına sokan bir ayar var (muhtemelen proxy);
+                // aynı curl komutu shell'den (temiz env) çalışıyor. Sadece PATH ver →
+                // curl doğrudan/temiz bağlanır, tıpkı shell'deki gibi.
+                env: { PATH: process.env.PATH || '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' },
+            }
         );
         const m = stdout.match(/rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})"/);
         if (m) {
