@@ -11,6 +11,12 @@ const STREAM_PROXY = '/api/stream-proxy?url=';
 const PROXIED_HOSTS = ['daioncdn.net', 'duhnet.tv'];
 const needsProxy = (u) => !!u && PROXIED_HOSTS.some((host) => u.includes(host));
 
+// NTV-ONLY: its segment host (dogus-live.daioncdn.net) lacks CORS, so NTV's
+// segments are routed through a DEDICATED endpoint. This is scoped strictly to
+// NTV — no other channel gets a custom segment loader, so nothing else changes.
+const SEGMENT_PROXY = '/api/segment-proxy?url=';
+const isNtvStream = (url) => !!url && url.includes('dogus.daioncdn.net');
+
 // A youtube stream stored as a channel (.../channel/UC.../live) resolves its
 // current live video id at runtime, so a rotated id never breaks the panel.
 const getYoutubeChannelId = (url) => {
@@ -46,7 +52,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
       const video = videoRef.current;
 
       if (Hls.isSupported()) {
-        hls = new Hls({
+        const hlsConfig = {
           autoStartLoad: true,
           liveSyncDurationCount: 2,
           liveMaxLatencyDurationCount: 5,
@@ -104,7 +110,25 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
               loader.load(context, config, customCallbacks);
             };
           }
-        });
+        };
+
+        // NTV-ONLY: proxy its CORS-less segments via the dedicated endpoint.
+        // Every other channel keeps hls.js's default segment loader untouched.
+        if (isNtvStream(streamUrl)) {
+          hlsConfig.fLoader = function (config) {
+            let loader = new Hls.DefaultConfig.loader(config);
+            this.abort = () => loader.abort();
+            this.destroy = () => loader.destroy();
+            this.load = (context, config, callbacks) => {
+              if (context.url && context.url.includes('daioncdn.net') && !context.url.startsWith(SEGMENT_PROXY)) {
+                context.url = `${SEGMENT_PROXY}${encodeURIComponent(context.url)}`;
+              }
+              loader.load(context, config, callbacks);
+            };
+          };
+        }
+
+        hls = new Hls(hlsConfig);
         hls.loadSource(streamUrl);
         hls.attachMedia(video);
 

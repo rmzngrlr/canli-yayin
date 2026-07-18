@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import authRoutes from './routes/auth';
 import proxyRoutes from './routes/proxy';
+import segmentProxyRoutes from './routes/segmentProxy';
 import youtubeRoutes from './routes/youtube';
 
 dotenv.config();
@@ -15,6 +16,7 @@ app.use(express.json());
 
 app.use('/api/auth', authRoutes);
 app.use('/api/stream-proxy', proxyRoutes);
+app.use('/api/segment-proxy', segmentProxyRoutes);
 app.use('/api/youtube-live', youtubeRoutes);
 
 app.get('/api/health', (req, res) => {
