@@ -14,6 +14,22 @@
     <script>
       // Kaydedilmiş temayı render'dan önce uygula (yanıp sönmeyi önler).
       document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark';
+
+      // Masaüstünde de zoom'u kapat (app hissi). Viewport meta yalnız mobili
+      // etkiler; masaüstünde Ctrl/Cmd + tekerlek, trackpad pinch ve Ctrl/Cmd +/-/0
+      // klavye kısayolları JS ile engellenir. Normal kaydırma (Ctrl'süz) etkilenmez.
+      window.addEventListener('wheel', function (e) {
+        if (e.ctrlKey || e.metaKey) e.preventDefault();
+      }, { passive: false });
+      window.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].indexOf(e.key) !== -1) {
+          e.preventDefault();
+        }
+      });
+      // Safari (macOS) jest tabanlı zoom
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (evt) {
+        window.addEventListener(evt, function (e) { e.preventDefault(); }, { passive: false });
+      });
     </script>
   </head>
   <body>
