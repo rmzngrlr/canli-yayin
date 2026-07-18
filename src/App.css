@@ -1,14 +1,24 @@
 /* --- App Container & Global --- */
+/* GörüntüX temasından uyarlandı: X-mavisi vurgu, Outfit fontu, cam kartlar. */
 :root {
   --panel-width: 320px;
-  --bg-color: #0f0f0f;
-  --surface-color: #1f1f1f;
-  --border-color: #333;
-  --text-primary: #fff;
-  --text-secondary: #aaa;
-  --accent-color: #ff0000;
-  --pinned-color: #ffd700;
-  --btn-hover: #333;
+  --bg-color: #0a0e17;
+  --surface-color: rgba(14, 20, 31, 0.95);
+  --surface-solid: #0e141f;
+  --card-color: rgba(22, 28, 42, 0.6);
+  --input-bg: #111622;
+  --border-color: rgba(255, 255, 255, 0.08);
+  --text-primary: #e7e9ea;
+  --text-secondary: #8b98a5;
+  --accent-color: #1d9bf0;
+  --accent-hover: #1a8cd8;
+  --accent-glow: rgba(29, 155, 240, 0.15);
+  --success-color: #00ba7c;
+  --danger-color: #f4212e;
+  --pinned-color: #1d9bf0;
+  --btn-hover: rgba(255, 255, 255, 0.06);
+  --accent-gradient: linear-gradient(90deg, #1d9bf0, #00ba7c);
+  --font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 * {
@@ -22,7 +32,7 @@ body, html, #root {
   height: 100%;
   background-color: var(--bg-color);
   color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-family);
   overflow: hidden; /* CRITICAL: No global scroll */
 }
 
@@ -42,13 +52,15 @@ body, html, #root {
   bottom: 0;
   width: var(--panel-width);
   background-color: var(--surface-color);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
   transform: translateX(-100%);
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   z-index: 20;
-  box-shadow: 2px 0 10px rgba(0,0,0,0.5);
+  box-shadow: 2px 0 24px rgba(0,0,0,0.55);
 }
 
 .control-panel.open {
@@ -117,12 +129,22 @@ body, html, #root {
 }
 
 .text-input {
-  padding: 8px 12px;
-  border-radius: 4px;
+  padding: 10px 14px;
+  border-radius: 10px;
   border: 1px solid var(--border-color);
-  background-color: #000;
-  color: #fff;
+  background-color: var(--input-bg);
+  color: var(--text-primary);
+  font-family: inherit;
   width: 100%;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.text-input::placeholder { color: var(--text-secondary); }
+
+.text-input:focus {
+  outline: none;
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
 .url-row {
@@ -131,27 +153,32 @@ body, html, #root {
 }
 
 .add-btn {
-  background-color: var(--text-primary);
-  color: #000;
+  background: var(--accent-gradient);
+  color: #fff;
   border: none;
-  border-radius: 4px;
-  width: 40px;
+  border-radius: 10px;
+  width: 42px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: opacity 0.2s, box-shadow 0.2s;
+}
+
+.add-btn:hover {
+  box-shadow: 0 4px 14px var(--accent-glow);
 }
 
 .add-btn.update-btn {
-  background-color: var(--pinned-color);
+  background: var(--accent-color);
 }
 
 .cancel-btn {
   background-color: var(--btn-hover);
   color: var(--text-primary);
-  border: none;
-  border-radius: 4px;
-  width: 40px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  width: 42px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -160,16 +187,16 @@ body, html, #root {
 
 .editing-label {
     font-size: 0.8rem;
-    color: var(--pinned-color);
-    font-weight: bold;
+    color: var(--accent-color);
+    font-weight: 600;
 }
 
 .add-form.editing-mode {
-    background-color: rgba(255, 215, 0, 0.05);
+    background-color: var(--accent-glow);
 }
 
 .error-msg {
-  color: var(--accent-color);
+  color: var(--danger-color);
   font-size: 0.85rem;
   margin-top: 8px;
 }
@@ -271,7 +298,7 @@ body, html, #root {
 }
 
 .preset-chip:hover:not(:disabled) {
-  border-color: var(--text-secondary);
+  border-color: var(--accent-color);
   transform: translateY(-1px);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
 }
@@ -294,32 +321,32 @@ body, html, #root {
 
 .preset-chip.added {
   color: var(--text-secondary);
-  border-color: rgba(46, 204, 113, 0.35);
-  background: rgba(46, 204, 113, 0.08);
+  border-color: rgba(0, 186, 124, 0.35);
+  background: rgba(0, 186, 124, 0.08);
   cursor: default;
 }
 
 .preset-chip.added .preset-chip-icon {
-  background-color: rgba(46, 204, 113, 0.18);
-  color: #2ecc71;
+  background-color: rgba(0, 186, 124, 0.18);
+  color: var(--success-color);
 }
 
 .preset-add-all {
   width: 100%;
   margin-top: 12px;
-  background-color: var(--text-primary);
-  color: #000;
+  background: var(--accent-gradient);
+  color: #fff;
   border: none;
-  border-radius: 6px;
-  padding: 9px 10px;
+  border-radius: 10px;
+  padding: 10px;
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
-  transition: opacity 0.2s;
+  transition: opacity 0.2s, box-shadow 0.2s;
 }
 
 .preset-add-all:hover:not(:disabled) {
-  opacity: 0.88;
+  box-shadow: 0 4px 14px var(--accent-glow);
 }
 
 .preset-add-all:disabled {
@@ -343,17 +370,23 @@ body, html, #root {
 .stream-item {
   display: flex;
   align-items: center;
-  padding: 10px;
-  background-color: rgba(255,255,255,0.05);
+  padding: 10px 12px;
+  background-color: var(--card-color);
+  border: 1px solid var(--border-color);
   margin-bottom: 8px;
-  border-radius: 4px;
+  border-radius: 12px;
   gap: 10px;
   cursor: grab;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.stream-item:hover {
+  border-color: rgba(29, 155, 240, 0.35);
 }
 
 .stream-item:active {
   cursor: grabbing;
-  background-color: rgba(255,255,255,0.1);
+  background-color: rgba(255,255,255,0.08);
 }
 
 .drag-handle-icon {
@@ -394,15 +427,15 @@ body, html, #root {
 }
 
 .remove-btn {
-  color: #666;
+  color: var(--text-secondary);
 }
 
 .remove-btn:hover {
-  color: var(--accent-color);
+  color: var(--danger-color);
 }
 
 .edit-btn {
-    color: #666;
+    color: var(--text-secondary);
 }
 
 .edit-btn:hover {
@@ -522,13 +555,13 @@ body, html, #root {
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  background-color: #121212;
+  background-color: var(--bg-color);
   color: #fff;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: var(--font-family);
 }
 
 .auth-card {
-  background-color: #1e1e1e;
+  background-color: var(--surface-solid);
   border-radius: 12px;
   padding: 40px;
   width: 100%;
@@ -544,7 +577,7 @@ body, html, #root {
 }
 
 .auth-icon {
-  color: #3b82f6;
+  color: var(--accent-color);
   margin-bottom: 15px;
 }
 
@@ -566,13 +599,13 @@ body, html, #root {
 
 .auth-alert.error {
   background-color: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
+  color: var(--danger-color);
   border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
 .auth-alert.success {
   background-color: rgba(34, 197, 94, 0.1);
-  color: #22c55e;
+  color: var(--success-color);
   border: 1px solid rgba(34, 197, 94, 0.2);
 }
 
@@ -590,7 +623,7 @@ body, html, #root {
 
 .form-group label {
   font-size: 14px;
-  color: #a1a1aa;
+  color: var(--text-secondary);
 }
 
 .input-with-icon {
@@ -602,15 +635,15 @@ body, html, #root {
 .input-with-icon svg {
   position: absolute;
   left: 12px;
-  color: #71717a;
+  color: var(--text-secondary);
 }
 
 .input-with-icon input,
 .input-with-icon select {
   width: 100%;
   padding: 12px 12px 12px 40px;
-  background-color: #27272a;
-  border: 1px solid #3f3f46;
+  background-color: var(--input-bg);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   color: #fff;
   font-size: 15px;
@@ -621,8 +654,8 @@ body, html, #root {
 .form-group input:not(.input-with-icon input) {
   width: 100%;
   padding: 12px;
-  background-color: #27272a;
-  border: 1px solid #3f3f46;
+  background-color: var(--input-bg);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   color: #fff;
   font-size: 15px;
@@ -634,7 +667,7 @@ body, html, #root {
 .input-with-icon select:focus,
 .form-group input:focus {
   outline: none;
-  border-color: #3b82f6;
+  border-color: var(--accent-color);
 }
 
 .select-input {
@@ -643,15 +676,15 @@ body, html, #root {
 
 .question-box {
   padding: 12px;
-  background-color: #27272a;
+  background-color: var(--input-bg);
   border-radius: 8px;
-  color: #e4e4e7;
+  color: var(--text-primary);
   font-weight: 500;
-  border: 1px solid #3f3f46;
+  border: 1px solid var(--border-color);
 }
 
 .auth-btn {
-  background-color: #3b82f6;
+  background-color: var(--accent-color);
   color: white;
   border: none;
   border-radius: 8px;
@@ -666,7 +699,7 @@ body, html, #root {
 }
 
 .auth-btn:hover:not(:disabled) {
-  background-color: #2563eb;
+  background-color: var(--accent-hover);
 }
 
 .auth-btn:disabled {
@@ -676,8 +709,8 @@ body, html, #root {
 
 .auth-btn-secondary {
   background-color: transparent;
-  color: #a1a1aa;
-  border: 1px solid #3f3f46;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 12px;
   font-size: 15px;
@@ -687,7 +720,7 @@ body, html, #root {
 }
 
 .auth-btn-secondary:hover:not(:disabled) {
-  background-color: #27272a;
+  background-color: var(--input-bg);
   color: #fff;
 }
 
@@ -697,14 +730,14 @@ body, html, #root {
 }
 
 .text-link {
-  color: #3b82f6;
+  color: var(--accent-color);
   text-decoration: none;
   font-size: 14px;
   transition: color 0.2s;
 }
 
 .text-link:hover {
-  color: #60a5fa;
+  color: #5cc0ff;
   text-decoration: underline;
 }
 
@@ -712,11 +745,11 @@ body, html, #root {
   margin-top: 30px;
   text-align: center;
   font-size: 14px;
-  color: #a1a1aa;
+  color: var(--text-secondary);
 }
 
 .auth-instruction {
-  color: #a1a1aa;
+  color: var(--text-secondary);
   font-size: 14px;
   margin-bottom: 20px;
   line-height: 1.5;
@@ -725,10 +758,10 @@ body, html, #root {
 /* Settings Styles */
 .settings-container {
   min-height: 100vh;
-  background-color: #121212;
+  background-color: var(--bg-color);
   color: #fff;
   padding: 40px 20px;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: var(--font-family);
 }
 
 .settings-header {
@@ -743,7 +776,7 @@ body, html, #root {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #a1a1aa;
+  color: var(--text-secondary);
   text-decoration: none;
   transition: color 0.2s;
 }
@@ -763,7 +796,7 @@ body, html, #root {
   align-items: center;
   gap: 6px;
   background-color: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
+  color: var(--danger-color);
   border: 1px solid rgba(239, 68, 68, 0.2);
   padding: 8px 16px;
   border-radius: 6px;
@@ -778,7 +811,7 @@ body, html, #root {
 .settings-card {
   max-width: 800px;
   margin: 0 auto;
-  background-color: #1e1e1e;
+  background-color: var(--surface-solid);
   border-radius: 12px;
   padding: 30px;
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
@@ -790,7 +823,7 @@ body, html, #root {
   gap: 12px;
   margin-bottom: 30px;
   padding-bottom: 20px;
-  border-bottom: 1px solid #27272a;
+  border-bottom: 1px solid var(--input-bg);
 }
 
 .card-header h2 {
@@ -804,7 +837,7 @@ body, html, #root {
 
 .settings-section h3 {
   font-size: 16px;
-  color: #a1a1aa;
+  color: var(--text-secondary);
   margin-bottom: 20px;
 }
 
@@ -819,7 +852,7 @@ body, html, #root {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background-color: #3b82f6;
+  background-color: var(--accent-color);
   color: white;
   border: none;
   border-radius: 8px;
@@ -830,7 +863,7 @@ body, html, #root {
 }
 
 .save-btn:hover:not(:disabled) {
-  background-color: #2563eb;
+  background-color: var(--accent-hover);
 }
 
 .save-btn:disabled {
@@ -846,7 +879,7 @@ body, html, #root {
 }
 
 .settings-link {
-  color: #a1a1aa;
+  color: var(--text-secondary);
   text-decoration: none;
   display: flex;
   align-items: center;
@@ -856,7 +889,7 @@ body, html, #root {
 }
 
 .settings-link:hover {
-  background-color: #27272a;
+  background-color: var(--input-bg);
   color: #fff;
 }
 
