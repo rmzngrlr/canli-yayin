@@ -66,6 +66,11 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
               // Proxy playlist requests for CDNs that lack CORS (daioncdn, duhnet)
               let originalUrl = context.url;
               if (needsProxy(originalUrl)) {
+                // NTV (dogus) uses the retry-enabled isolated endpoint since its
+                // CDN drops concurrent requests; every other channel keeps
+                // /api/stream-proxy exactly as before.
+                const proxyBase = isNtvStream(originalUrl) ? SEGMENT_PROXY : STREAM_PROXY;
+
                 // Determine if this is an m3u8 playlist to apply cache busting
                 let bypassCacheUrl = originalUrl;
                 if (originalUrl.includes('.m3u8')) {
@@ -73,8 +78,8 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
                   bypassCacheUrl = originalUrl + (originalUrl.includes('?') ? '&' : '?') + cacheBuster;
                 }
 
-                if (!originalUrl.startsWith(STREAM_PROXY)) {
-                  context.url = `${STREAM_PROXY}${encodeURIComponent(bypassCacheUrl)}`;
+                if (!originalUrl.startsWith(proxyBase)) {
+                  context.url = `${proxyBase}${encodeURIComponent(bypassCacheUrl)}`;
                 }
               }
 

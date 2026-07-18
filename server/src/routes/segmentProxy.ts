@@ -38,12 +38,26 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     }
 
     try {
-        const upstream = await fetch(target.toString(), {
-            headers: {
-                'User-Agent': 'Mozilla/5.0',
-                'Referer': `${target.origin}/`,
-            },
-        });
+        // dogus.daioncdn.net intermittently drops concurrent requests from one
+        // IP (fetch throws), which is exactly why NTV alone was flaky. Retry a
+        // few times with a short backoff so transient failures recover.
+        let upstream;
+        let lastErr;
+        for (let attempt = 0; attempt < 4; attempt++) {
+            try {
+                upstream = await fetch(target.toString(), {
+                    headers: {
+                        'User-Agent': 'Mozilla/5.0',
+                        'Referer': `${target.origin}/`,
+                    },
+                });
+                break;
+            } catch (err) {
+                lastErr = err;
+                if (attempt < 3) await new Promise((r) => setTimeout(r, 200));
+            }
+        }
+        if (!upstream) throw lastErr;
 
         const body = Buffer.from(await upstream.arrayBuffer());
 
