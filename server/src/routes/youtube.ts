@@ -1,43 +1,32 @@
 import { Router, Request, Response } from 'express';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
 import { getDb } from '../db';
-
-const execFileAsync = promisify(execFile);
 
 const router = Router();
 
 // Resolves a YouTube channel's CURRENT live video id so the app can embed live
 // streams by a stable channel id instead of a volatile video id.
 //
-// Primary source: the official YouTube Data API (needs YOUTUBE_API_KEY). This is
-// IP-independent and reliable — scraping /channel/<id>/live from a datacenter IP
-// returns YouTube's bot/recommendation page (wrong videos), so the API is used
-// when a key is present.
-//
-// TWO API limits to respect:
-//  - Daily QUOTA: 100 units/search, 10k/day → long cache keeps us safe.
-//  - Short-term RATE limit (HTTP 429): too many *concurrent* calls trip it.
-// Defenses: long in-memory cache + PERSISTENT DB cache (survives restarts so a
-// restart doesn't re-resolve every channel), negative cache, per-channel dedupe,
-// a concurrency gate, and 429 backoff-retry.
+// PRIMARY: YouTube's internal InnerTube API (POST /youtubei/v1/browse). It is a
+// JSON API, so — unlike the /live HTML page — it is NOT blocked by the cookie
+// CONSENT wall that YouTube serves to EU/datacenter IPs, needs no API key,
+// costs NO quota, and works over plain Node fetch (no curl/child_process, which
+// was being bot-detected on this VPS). A live channel puts its live stream first
+// on its channel home, so the FIRST videoId in the browse response is the live
+// video (verified live via the player API for 7/24 news channels).
+// FALLBACK: the official Data API (quota) → then the persistent DB cache.
 const API_KEY = process.env.YOUTUBE_API_KEY;
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000;  // 6 saat: başarılı id (quota koru)
-const NEG_TTL_MS = 30 * 1000;             // 30 sn: başarısızlık (retry API'yi bombalamasın)
-const MAX_CONCURRENT = 1;                 // tam sıralı çözümleme (agresif 429'a karşı)
-const API_MIN_INTERVAL = 700;             // art arda API çağrıları arası min. gecikme (ms)
-const RESOLVE_MIN_INTERVAL = 1500;        // art arda çözümleme (scrape dahil) arası min. gecikme
-
-let lastApiCall = 0;
-let lastResolve = 0;
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;  // 6 saat: başarılı id
+const NEG_TTL_MS = 5 * 60 * 1000;         // 5 dk: başarısızlık (offline kanalda tekrar-tekrar denemeyi keser)
+const MAX_CONCURRENT = 3;                 // InnerTube quota-free ve hafif; yine de nazik kal
+const API_MIN_INTERVAL = 700;             // Data API fallback çağrıları arası min. gecikme
 
 const cache = new Map<string, { videoId: string | null; at: number }>();
 const inFlight = new Map<string, Promise<string | null>>();
+let lastApiCall = 0;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // --- Kalıcı (DB) cache: restart'ta çözülen id'ler korunur ---
-// TTL kontrolsüz ham okuma (hem taze cache hem "bayat fallback" için).
 const loadFromDbRaw = async (channel: string): Promise<{ videoId: string; at: number } | null> => {
     try {
         const db = await getDb();
@@ -53,7 +42,6 @@ const loadFromDbRaw = async (channel: string): Promise<{ videoId: string; at: nu
     }
 };
 
-// TTL içindeyse döndürür (taze kalıcı cache).
 const loadFromDb = async (channel: string): Promise<{ videoId: string; at: number } | null> => {
     const raw = await loadFromDbRaw(channel);
     if (!raw) return null;
@@ -73,7 +61,7 @@ const saveToDb = async (channel: string, videoId: string): Promise<void> => {
     }
 };
 
-// --- Eşzamanlılık kapısı: aynı anda MAX_CONCURRENT çağrı; gerisi sıraya girer ---
+// --- Eşzamanlılık kapısı ---
 let active = 0;
 const waiters: Array<() => void> = [];
 const acquire = (): Promise<void> =>
@@ -83,14 +71,43 @@ const acquire = (): Promise<void> =>
     });
 const release = () => {
     const next = waiters.shift();
-    if (next) next();   // slot devredildi (active sabit)
-    else active--;      // boşaldı
+    if (next) next();
+    else active--;
 };
 
+// --- Birincil: InnerTube (quota-free, consent-free, Node fetch) ---
+const IT_CTX = { client: { clientName: 'WEB', clientVersion: '2.20240101.00.00' } };
+
+const resolveViaInnertube = async (channel: string): Promise<string | null> => {
+    try {
+        const r = await fetch('https://www.youtube.com/youtubei/v1/browse?prettyPrint=false', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ context: IT_CTX, browseId: channel }),
+            signal: AbortSignal.timeout(12000),
+        });
+        if (!r.ok) {
+            console.warn(`YouTube innertube HTTP ${r.status}: ${channel}`);
+            return null;
+        }
+        const text = await r.text();
+        // Kanal canlıysa canlı yayın home'un en başında → ilk videoId.
+        const m = text.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+        if (m) {
+            console.log(`YouTube innertube OK: ${channel} -> ${m[1]}`);
+            return m[1];
+        }
+        console.warn(`YouTube innertube: ${channel} videoId yok (boyut=${text.length}, consent=${/consent\.youtube|sorry\/index/i.test(text)})`);
+        return null;
+    } catch (e: any) {
+        console.warn(`YouTube innertube hata: ${channel} — ${e?.message || e}`);
+        return null;
+    }
+};
+
+// --- Fallback: resmi Data API (quota harcar) ---
 const resolveViaApi = async (channel: string): Promise<string | null> => {
     if (!API_KEY) return null;
-
-    // Art arda çağrılar arası minimum aralık: agresif rate-limit'i (429) önler.
     const gap = lastApiCall + API_MIN_INTERVAL - Date.now();
     if (gap > 0) await sleep(gap);
     lastApiCall = Date.now();
@@ -98,8 +115,6 @@ const resolveViaApi = async (channel: string): Promise<string | null> => {
     const url =
         'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&eventType=live' +
         `&channelId=${channel}&key=${API_KEY}`;
-
-    // 429 / kısa vadeli rate limit → artan bekleme ile 3 kez dene.
     for (let attempt = 0; attempt < 3; attempt++) {
         const r = await fetch(url);
         if (r.ok) {
@@ -108,86 +123,23 @@ const resolveViaApi = async (channel: string): Promise<string | null> => {
         }
         const body = await r.text().catch(() => '');
         const rateLimited = r.status === 429 || (r.status === 403 && /rateLimit/i.test(body));
-        if (rateLimited && attempt < 2) {
-            await sleep(800 * (attempt + 1)); // 0.8s, 1.6s
-            continue;
-        }
+        if (rateLimited && attempt < 2) { await sleep(800 * (attempt + 1)); continue; }
         const quota = r.status === 403 && /quotaExceeded/i.test(body);
-        console.error(
-            `YouTube API error: ${r.status}` +
-            (quota ? ' — QUOTA EXCEEDED (günlük 10k birim limiti; Pasifik gece yarısı sıfırlanır)'
-                   : rateLimited ? ' — RATE LIMIT (kısa vadeli; eşzamanlı istek fazlalığı)'
-                   : ''),
-            body.slice(0, 150)
-        );
+        console.error(`YouTube API error: ${r.status}${quota ? ' — QUOTA EXCEEDED' : rateLimited ? ' — RATE LIMIT' : ''}`, body.slice(0, 120));
         return null;
     }
     return null;
 };
 
-// /channel/<id>/live sayfasının canonical linkinden canlı video id'sini çıkarır.
-// QUOTA KULLANMAZ. Node'un fetch'i (undici) bu sunucu IP'sinde YouTube tarafından
-// bot algılanıp consent sayfası alıyordu; gerçek `curl` ise normal sayfayı alıyor
-// (aynı IP'de curl ile test edildi → çalışıyor). Bu yüzden curl'ü çağırıyoruz.
-// channel zaten ^UC[\w-]{22}$ ile doğrulanmış; execFile (shell yok) → injection yok.
-// Yalnızca canonical'a bakar — kanal canlı değilse null döner.
-const resolveViaScrape = async (channel: string): Promise<string | null> => {
-    try {
-        const { stdout } = await execFileAsync(
-            'curl',
-            [
-                '-sL', '--max-time', '15',
-                '-A', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                // AB/GDPR IP'lerinde YouTube consent sayfası zorluyor. "accept" durumundaki
-                // SOCS çerezi + bpctr parametresi consent redirect'ini aşar (kullanıcının AB
-                // sunucusunda test edildi → A Haber canlı id döndü).
-                '-H', 'Cookie: SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg; CONSENT=YES+',
-                `https://www.youtube.com/channel/${channel}/live?bpctr=9999999999&has_verified=1`,
-            ],
-            {
-                maxBuffer: 12 * 1024 * 1024,
-                encoding: 'utf8',
-                timeout: 18000,
-                // KRİTİK: Node process.env'ini curl'e GEÇİRME. Backend env'inde curl'ü
-                // YouTube consent sayfasına sokan bir ayar var (muhtemelen proxy);
-                // aynı curl komutu shell'den (temiz env) çalışıyor. Sadece PATH ver →
-                // curl doğrudan/temiz bağlanır, tıpkı shell'deki gibi.
-                env: { PATH: process.env.PATH || '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' },
-            }
-        );
-        const m = stdout.match(/rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})"/);
-        if (m) {
-            console.log(`YouTube scrape OK: ${channel} -> ${m[1]}`);
-            return m[1];
-        }
-        // Teşhis: YouTube'un ne döndürdüğünü ayırt et (consent/bot mu, boş mu).
-        const consent = /consent|sorry\/index|before you continue|CONSENT/i.test(stdout);
-        console.warn(`YouTube scrape başarısız: ${channel} — ${stdout.length}b consent=${consent}`);
-        return null;
-    } catch (e: any) {
-        console.warn(`YouTube scrape hata: ${channel} — ${e?.message || e}`);
-        return null;
-    }
-};
-
-// One resolve per channel at a time; concurrent callers share the promise, and
-// the actual API call goes through the concurrency gate.
+// Kanal başına tek çözüm; eşzamanlı çağrılar promise'i paylaşır.
 const resolveDeduped = (channel: string): Promise<string | null> => {
     const existing = inFlight.get(channel);
     if (existing) return existing;
     const p = (async () => {
         await acquire();
         try {
-            // Art arda çözümlemeler arası gecikme: YouTube kısa sürede aynı IP'den
-            // gelen istek patlamasına consent/bot sayfası veriyor (tek isteğe normal).
-            const gap = lastResolve + RESOLVE_MIN_INTERVAL - Date.now();
-            if (gap > 0) await sleep(gap);
-            lastResolve = Date.now();
-
-            // Önce QUOTA-FREE scrape (datacenter'da da canonical doğru id veriyor);
-            // olmazsa (bot/consent sayfası vb.) güvenilir API'ye düş.
-            let videoId = await resolveViaScrape(channel);
-            if (!videoId) videoId = await resolveViaApi(channel);
+            let videoId = await resolveViaInnertube(channel);  // birincil: quota-free
+            if (!videoId) videoId = await resolveViaApi(channel); // yedek: quota
             return videoId;
         } finally {
             release();
@@ -206,13 +158,12 @@ const sendOk = (res: Response, videoId: string) => {
 
 router.get('/', async (req: Request, res: Response): Promise<void> => {
     const channel = req.query.channel;
-
     if (typeof channel !== 'string' || !/^UC[\w-]{22}$/.test(channel)) {
         res.status(400).json({ error: 'Geçerli bir channel id gerekli' });
         return;
     }
 
-    // 1) In-memory cache (success = long TTL, failure = short negative TTL).
+    // 1) In-memory cache
     const cached = cache.get(channel);
     if (cached && Date.now() - cached.at < (cached.videoId ? CACHE_TTL_MS : NEG_TTL_MS)) {
         if (cached.videoId) sendOk(res, cached.videoId);
@@ -220,7 +171,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
         return;
     }
 
-    // 2) Persistent DB cache — restart sonrası API'ye hiç gitmeden döner.
+    // 2) Kalıcı DB cache
     const fromDb = await loadFromDb(channel);
     if (fromDb) {
         cache.set(channel, { videoId: fromDb.videoId, at: fromDb.at });
@@ -228,28 +179,23 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
         return;
     }
 
-    // 3) Live resolve (API), then persist.
+    // 3) Canlı çöz → kalıcılaştır
     try {
         const videoId = await resolveDeduped(channel);
         if (videoId) {
             cache.set(channel, { videoId, at: Date.now() });
-            saveToDb(channel, videoId); // fire-and-forget kalıcılaştırma
+            saveToDb(channel, videoId);
             sendOk(res, videoId);
             return;
         }
-
-        // 4) API çözemedi (429/quota/boş) → DB'de bayat da olsa son bilinen id
-        //    varsa onu kullan. 7/24 kanallarda id uzun süre sabit olduğundan,
-        //    quota tükense bile yayın açık kalır ("hiç yok"tan iyi).
+        // 4) Çözülemedi → bayat da olsa son bilinen id
         const stale = await loadFromDbRaw(channel);
         if (stale) {
             cache.set(channel, { videoId: stale.videoId, at: Date.now() });
-            console.warn(`YouTube ${channel}: canlı çözüm başarısız, bayat cache kullanılıyor (${stale.videoId})`);
+            console.warn(`YouTube ${channel}: canlı çözüm başarısız, bayat cache (${stale.videoId})`);
             sendOk(res, stale.videoId);
             return;
         }
-
-        // 5) Hiç veri yok.
         cache.set(channel, { videoId: null, at: Date.now() });
         res.status(404).json({ error: 'Canlı yayın bulunamadı' });
     } catch (error) {
