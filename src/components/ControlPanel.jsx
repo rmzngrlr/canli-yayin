@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Maximize, Minimize, Settings, Tv, Check, ChevronDown, Sun, Moon } from 'lucide-react';
+import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Maximize, Minimize, Settings, Tv, Check, ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { parseStreamUrl } from '../utils/stream';
 import { PRESET_CHANNELS, resolveChannel } from '../utils/channels';
@@ -12,17 +12,6 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isPresetsOpen, setIsPresetsOpen] = useState(false);
-  const [theme, setTheme] = useState(() =>
-    (typeof document !== 'undefined' && document.documentElement.dataset.theme) || 'dark'
-  );
-
-  // Açık/koyu tema geçişi (kök öğeye data-theme yaz + localStorage'a kaydet)
-  const toggleTheme = () => {
-    const next = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem('theme', next);
-  };
 
   // Toggle Fullscreen
   const toggleFullscreen = () => {
@@ -165,9 +154,6 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
       <div className="panel-header">
         <h2><MonitorPlay size={24} /> Yayın Yönetimi</h2>
         <div className="header-actions" style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
-          <button className="icon-btn" onClick={toggleTheme} title={theme === 'dark' ? "Açık temaya geç" : "Koyu temaya geç"}>
-            {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
-          </button>
           <Link to="/settings" className="icon-btn" title="Ayarlar" style={{color: 'var(--text-secondary)'}}>
             <Settings size={20} />
           </Link>
