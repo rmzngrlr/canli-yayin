@@ -10,11 +10,16 @@ const router = Router();
 // returns YouTube's bot/recommendation page (wrong videos), so the API is used
 // when a key is present.
 //
-// Long cache to stay well within the free API quota (search costs 100 units of
-// the 10k/day free tier). A 24/7 channel's live id is stable for hours.
+// QUOTA IS THE BINDING CONSTRAINT: each search costs 100 of the 10k/day free
+// units → only 100 searches/day. With N always-on channels and a T-hour cache,
+// daily cost ≈ N * (24/T) * 100 units. So we (a) cache successes for a long TTL,
+// (b) negatively-cache failures briefly so client retries don't hammer the API,
+// and (c) de-dupe concurrent requests for the same channel into one API call.
 const API_KEY = process.env.YOUTUBE_API_KEY;
-const CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
-const cache = new Map<string, { videoId: string; at: number }>();
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;  // 6 saat: başarılı id'yi uzun tut (quota koru)
+const NEG_TTL_MS = 30 * 1000;             // 30 sn: başarısızlığı kısa tut (retry API'yi bombalamasın)
+const cache = new Map<string, { videoId: string | null; at: number }>();
+const inFlight = new Map<string, Promise<string | null>>();
 
 const resolveViaApi = async (channel: string): Promise<string | null> => {
     if (!API_KEY) return null;
@@ -23,7 +28,13 @@ const resolveViaApi = async (channel: string): Promise<string | null> => {
         `&channelId=${channel}&key=${API_KEY}`;
     const r = await fetch(url);
     if (!r.ok) {
-        console.error('YouTube API error:', r.status, await r.text().catch(() => ''));
+        const body = await r.text().catch(() => '');
+        const quota = r.status === 403 && /quota/i.test(body);
+        console.error(
+            `YouTube API error: ${r.status}` +
+            (quota ? ' — QUOTA EXCEEDED (günlük 10k birim limiti dolmuş; Pasifik gece yarısı sıfırlanır)' : ''),
+            body.slice(0, 200)
+        );
         return null;
     }
     const data: any = await r.json();
@@ -47,6 +58,20 @@ const resolveViaScrape = async (channel: string): Promise<string | null> => {
     return match ? match[1] : null;
 };
 
+// One resolve per channel at a time; concurrent callers share the same promise.
+const resolveDeduped = (channel: string): Promise<string | null> => {
+    let p = inFlight.get(channel);
+    if (p) return p;
+    p = (async () => {
+        let videoId = await resolveViaApi(channel);
+        if (!videoId && !API_KEY) videoId = await resolveViaScrape(channel);
+        return videoId;
+    })();
+    inFlight.set(channel, p);
+    p.finally(() => inFlight.delete(channel));
+    return p;
+};
+
 router.get('/', async (req: Request, res: Response): Promise<void> => {
     const channel = req.query.channel;
 
@@ -55,26 +80,26 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
         return;
     }
 
+    // Cache (success = long TTL, failure = short negative TTL).
     const cached = cache.get(channel);
-    if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
-        res.set('Access-Control-Allow-Origin', '*');
-        res.json({ videoId: cached.videoId });
+    if (cached && Date.now() - cached.at < (cached.videoId ? CACHE_TTL_MS : NEG_TTL_MS)) {
+        if (cached.videoId) {
+            res.set('Access-Control-Allow-Origin', '*');
+            res.json({ videoId: cached.videoId });
+        } else {
+            res.status(404).json({ error: 'Canlı yayın bulunamadı' });
+        }
         return;
     }
 
     try {
-        // Prefer the API; only fall back to scraping if no key is configured.
-        let videoId = await resolveViaApi(channel);
-        if (!videoId && !API_KEY) {
-            videoId = await resolveViaScrape(channel);
-        }
+        const videoId = await resolveDeduped(channel);
+        cache.set(channel, { videoId: videoId || null, at: Date.now() });
 
         if (!videoId) {
             res.status(404).json({ error: 'Canlı yayın bulunamadı' });
             return;
         }
-
-        cache.set(channel, { videoId, at: Date.now() });
 
         res.set('Access-Control-Allow-Origin', '*');
         res.set('Cache-Control', 'no-store');
