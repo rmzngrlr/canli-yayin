@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { Menu } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Menu, X } from 'lucide-react';
 import StreamPlayer from '../components/StreamPlayer';
 import ControlPanel from '../components/ControlPanel';
 import { useAuth } from '../context/AuthContext';
@@ -11,29 +12,46 @@ function Dashboard() {
   const [streams, setStreams] = useState([]);
   const [isPanelOpen, setIsPanelOpen] = useState(true);
   const [focusedStreamId, setFocusedStreamId] = useState(null);
-  const { token } = useAuth();
+  const [saveError, setSaveError] = useState('');
+  const [setupDismissed, setSetupDismissed] = useState(false);
+  const { token, needsSetup } = useAuth();
+  const navigate = useNavigate();
 
-  // Veritabanı işlemleri için yardımcı fonksiyon
+  // streams'in her zaman güncel değerini tutan ref. Ekleme/çıkarma işlemleri,
+  // mount'taki GET henüz dönmeden yapılsa bile, eski/boş closure yerine bunu okur
+  // (yarış durumunda mevcut yayınların kaybolmasını önler).
+  const streamsRef = useRef(streams);
+  useEffect(() => { streamsRef.current = streams; }, [streams]);
+
+  // Yayın listesini optimistic olarak UI'ya yazar + DB'ye kalıcılaştırır.
   const saveStreamsToDB = async (newStreams) => {
     setStreams(newStreams);
     if (!token) return;
 
     try {
-      await fetch(`${API_URL}/auth/streams`, {
+      const res = await fetch(`${API_URL}/auth/streams`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ streams: newStreams })
+        body: JSON.stringify({ streams: newStreams }),
+        keepalive: true // sayfa yenilenirken/gezinirken bile POST tamamlanır (mobil kayıp fix'i)
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `Kaydedilemedi (HTTP ${res.status})`);
+      }
+      setSaveError('');
     } catch (error) {
       console.error('Yayınlar sunucuya kaydedilemedi:', error);
+      setSaveError('Yayınlar kaydedilemedi — bağlantını kontrol edip tekrar dene.');
     }
   };
 
   // Component Mount - Veriyi DB'den (Server) Çek
   useEffect(() => {
+    const controller = new AbortController();
     const fetchStreamsFromDB = async () => {
       if (!token) return;
 
@@ -41,7 +59,8 @@ function Dashboard() {
         const response = await fetch(`${API_URL}/auth/streams`, {
           headers: {
             'Authorization': `Bearer ${token}`
-          }
+          },
+          signal: controller.signal
         });
 
         if (response.ok) {
@@ -63,19 +82,21 @@ function Dashboard() {
           setStreams(formattedStreams);
         }
       } catch (error) {
-        console.error('Yayınlar sunucudan çekilemedi:', error);
+        if (error.name !== 'AbortError') console.error('Yayınlar sunucudan çekilemedi:', error);
       }
     };
 
     fetchStreamsFromDB();
+    return () => controller.abort();
   }, [token]);
 
-  // Ekleme
+  // Ekleme (güncel listeyi streamsRef'ten okur — stale closure/boş liste yarışını önler)
   const addStream = (id, name, url, type = 'youtube') => {
-    if (!streams.find(s => s.id === id)) {
-      const newStreams = [...streams, {
+    const current = streamsRef.current;
+    if (!current.find(s => s.id === id)) {
+      const newStreams = [...current, {
         id,
-        name: name || `Kanal ${streams.length + 1}`,
+        name: name || `Kanal ${current.length + 1}`,
         type,
         url: url || `https://www.youtube.com/watch?v=${id}`
       }];
@@ -85,14 +106,14 @@ function Dashboard() {
 
   // Silme
   const removeStream = (id) => {
-    const newStreams = streams.filter(s => s.id !== id);
+    const newStreams = streamsRef.current.filter(s => s.id !== id);
     if (focusedStreamId === id) setFocusedStreamId(null);
     saveStreamsToDB(newStreams);
   };
 
   // Düzenleme
   const updateStream = (oldId, newName, newId, newUrl, newType) => {
-    const newStreams = streams.map(s => {
+    const newStreams = streamsRef.current.map(s => {
       if (s.id === oldId) {
         return {
           ...s,
@@ -225,6 +246,24 @@ function Dashboard() {
 
   return (
     <div className="app-container">
+      {needsSetup && !setupDismissed && (
+        <div className="setup-banner">
+          <span>Hesabını güvene al — güvenlik sorunu ve şifreni belirle.</span>
+          <div className="setup-banner-actions">
+            <button className="setup-banner-btn" onClick={() => navigate('/settings')}>Belirle</button>
+            <button className="setup-banner-close" onClick={() => setSetupDismissed(true)} aria-label="Kapat">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {saveError && (
+        <div className="save-error-banner" onClick={() => setSaveError('')} title="Kapatmak için tıkla">
+          {saveError}
+        </div>
+      )}
+
       {!isPanelOpen && (
         <button
           className="panel-toggle-btn"

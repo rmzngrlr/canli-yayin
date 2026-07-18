@@ -865,7 +865,9 @@ body, html, #root {
 
 /* Settings Styles */
 .settings-container {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto; /* body overflow:hidden global; içerik uzayınca kendi içinde kaysın */
   background-color: var(--bg-color);
   color: var(--text-primary);
   padding: 40px 20px;
@@ -977,6 +979,183 @@ body, html, #root {
 .save-btn:disabled {
   opacity: 0.7;
   cursor: not-allowed;
+}
+
+/* --- Ayarlar: tema butonu, güvenlik sorusu select, kullanıcı yönetimi --- */
+.settings-header .user-info .icon-btn {
+  color: var(--text-secondary);
+}
+.settings-header .user-info .icon-btn:hover {
+  color: var(--text-primary);
+  background-color: var(--btn-hover);
+}
+
+.settings-form .select-input {
+  width: 100%;
+  padding: 12px;
+  background-color: var(--input-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 16px;
+  box-sizing: border-box;
+  appearance: none;
+}
+
+.settings-form .text-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.user-mgmt h3,
+.user-mgmt h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.user-mgmt h4 {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.user-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.user-row {
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background-color: var(--overlay-soft);
+}
+
+.user-row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.user-row-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.user-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.user-badge.admin {
+  background-color: var(--accent-glow);
+  color: var(--accent-color);
+}
+.user-badge.pending {
+  background-color: rgba(240, 185, 11, 0.16);
+  color: #b8860b;
+}
+
+.user-row-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.user-reset-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.user-reset-row .text-input {
+  flex: 1;
+}
+
+.save-btn.compact {
+  padding: 10px 16px;
+  white-space: nowrap;
+}
+
+.new-user-form {
+  border-top: 1px solid var(--border-color);
+  padding-top: 18px;
+}
+
+/* --- Dashboard bildirim bantları (kurulum + kayıt hatası) --- */
+/* z-index panel'in (20) ALTINDA: panel açıkken bant yalnız video alanında görünür,
+   panel başlığını örtmez; panel kapalıyken tam genişlik. */
+.setup-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  background: var(--accent-color);
+  color: #fff;
+  font-size: 0.9rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+.setup-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.setup-banner-btn {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--font-family);
+}
+.setup-banner-btn:hover { background: rgba(255, 255, 255, 0.32); }
+.setup-banner-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  opacity: 0.85;
+}
+.setup-banner-close:hover { opacity: 1; }
+
+.save-error-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 11;
+  text-align: center;
+  padding: 10px 16px;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  background: var(--danger-color);
+  color: #fff;
+  font-size: 0.9rem;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
 
 /* Update Control Panel */

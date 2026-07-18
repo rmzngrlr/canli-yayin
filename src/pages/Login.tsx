@@ -33,7 +33,7 @@ const Login: React.FC = () => {
         throw new Error(data.error || 'Giriş yapılamadı');
       }
 
-      login(data.token, data.username);
+      login(data.token, data.username, data.isAdmin, data.needsSetup);
       navigate('/');
     } catch (err: any) {
       setError(err.message);
@@ -95,9 +95,6 @@ const Login: React.FC = () => {
           </button>
         </form>
 
-        <div className="auth-footer">
-          Hesabınız yok mu? <Link to="/register" className="text-link">Kayıt Ol</Link>
-        </div>
       </div>
     </div>
   );

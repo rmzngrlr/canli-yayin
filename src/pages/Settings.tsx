@@ -1,53 +1,94 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Settings as SettingsIcon, LogOut, ArrowLeft, Lock, Save, AlertCircle, CheckCircle } from 'lucide-react';
+import { Settings as SettingsIcon, LogOut, ArrowLeft, Lock, Save, AlertCircle, CheckCircle, Sun, Moon, ShieldQuestion } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import UserManagement from '../components/UserManagement';
 
 const API_URL = '/api';
 
+const SECURITY_QUESTIONS = [
+  'Annenizin kızlık soyadı nedir?',
+  'İlk evcil hayvanınızın adı nedir?',
+  'İlkokul öğretmeninizin adı nedir?',
+  'En sevdiğiniz yemek nedir?',
+];
+
 const Settings: React.FC = () => {
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-  const [loading, setLoading] = useState(false);
-  const { token, username, logout } = useAuth();
+  const { token, username, isAdmin, needsSetup, logout, markSetupComplete } = useAuth();
   const navigate = useNavigate();
+
+  // Tema (kaynak: document.documentElement.dataset.theme + localStorage 'theme')
+  const [theme, setTheme] = useState(() =>
+    (typeof document !== 'undefined' && document.documentElement.dataset.theme) || 'dark'
+  );
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem('theme', next);
+  };
 
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
 
+  // --- Şifre değiştir ---
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [pwError, setPwError] = useState('');
+  const [pwSuccess, setPwSuccess] = useState('');
+  const [pwLoading, setPwLoading] = useState(false);
+
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
-    setSuccess('');
-    setLoading(true);
-
+    setPwError(''); setPwSuccess(''); setPwLoading(true);
     try {
-      const response = await fetch(`${API_URL}/auth/change-password`, {
+      const res = await fetch(`${API_URL}/auth/change-password`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
         body: JSON.stringify({ currentPassword, newPassword }),
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Şifre değiştirilemedi');
-      }
-
-      setSuccess('Şifreniz başarıyla değiştirildi.');
-      setCurrentPassword('');
-      setNewPassword('');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Şifre değiştirilemedi');
+      setPwSuccess('Şifreniz başarıyla değiştirildi.');
+      setCurrentPassword(''); setNewPassword('');
     } catch (err: any) {
-      setError(err.message);
+      setPwError(err.message);
     } finally {
-      setLoading(false);
+      setPwLoading(false);
+    }
+  };
+
+  // --- Güvenlik sorusu / ilk kurulum ---
+  const [secQuestion, setSecQuestion] = useState(SECURITY_QUESTIONS[0]);
+  const [secAnswer, setSecAnswer] = useState('');
+  const [setupPassword, setSetupPassword] = useState(''); // ilk kurulumda opsiyonel yeni şifre
+  const [secError, setSecError] = useState('');
+  const [secSuccess, setSecSuccess] = useState('');
+  const [secLoading, setSecLoading] = useState(false);
+
+  const handleSecurity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSecError(''); setSecSuccess(''); setSecLoading(true);
+    try {
+      const endpoint = needsSetup ? 'complete-setup' : 'set-security-question';
+      const body: any = { securityQuestion: secQuestion, securityAnswer: secAnswer };
+      if (needsSetup && setupPassword) body.newPassword = setupPassword;
+      const res = await fetch(`${API_URL}/auth/${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Kaydedilemedi');
+      setSecSuccess(needsSetup ? 'Hesap kurulumu tamamlandı.' : 'Güvenlik sorusu güncellendi.');
+      setSecAnswer(''); setSetupPassword('');
+      if (needsSetup) markSetupComplete();
+    } catch (err: any) {
+      setSecError(err.message);
+    } finally {
+      setSecLoading(false);
     }
   };
 
@@ -59,6 +100,13 @@ const Settings: React.FC = () => {
         </Link>
         <div className="user-info">
           <span>Merhaba, <strong>{username}</strong></span>
+          <button
+            onClick={toggleTheme}
+            className="icon-btn"
+            title={theme === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç'}
+          >
+            {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+          </button>
           <button onClick={handleLogout} className="logout-btn">
             <LogOut size={16} /> Çıkış Yap
           </button>
@@ -71,56 +119,75 @@ const Settings: React.FC = () => {
           <h2>Hesap Ayarları</h2>
         </div>
 
-        {error && (
+        {needsSetup && (
           <div className="auth-alert error">
             <AlertCircle size={18} />
-            <span>{error}</span>
+            <span>Hesabını güvene al: aşağıdan güvenlik sorunu (ve istersen yeni şifreni) belirle.</span>
           </div>
         )}
 
-        {success && (
-          <div className="auth-alert success">
-            <CheckCircle size={18} />
-            <span>{success}</span>
-          </div>
-        )}
-
+        {/* Şifre Değiştir */}
         <div className="settings-section">
           <h3>Şifre Değiştir</h3>
+          {pwError && <div className="auth-alert error"><AlertCircle size={18} /><span>{pwError}</span></div>}
+          {pwSuccess && <div className="auth-alert success"><CheckCircle size={18} /><span>{pwSuccess}</span></div>}
           <form onSubmit={handleChangePassword} className="settings-form">
             <div className="form-group">
               <label>Mevcut Şifre</label>
               <div className="input-with-icon">
                 <Lock size={18} />
-                <input
-                  type="password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  required
-                  placeholder="Şu anki şifrenizi girin"
-                />
+                <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required placeholder="Şu anki şifreniz" />
               </div>
             </div>
-
             <div className="form-group">
               <label>Yeni Şifre</label>
               <div className="input-with-icon">
                 <Lock size={18} />
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                  placeholder="Yeni şifrenizi belirleyin"
-                />
+                <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required placeholder="Yeni şifreniz" />
               </div>
             </div>
-
-            <button type="submit" disabled={loading} className="save-btn">
-              <Save size={18} /> {loading ? 'Kaydediliyor...' : 'Şifreyi Güncelle'}
+            <button type="submit" disabled={pwLoading} className="save-btn">
+              <Save size={18} /> {pwLoading ? 'Kaydediliyor...' : 'Şifreyi Güncelle'}
             </button>
           </form>
         </div>
+
+        {/* Güvenlik Sorusu / İlk Kurulum */}
+        <div className="settings-section">
+          <h3>{needsSetup ? 'Hesap Kurulumu' : 'Güvenlik Sorusu'}</h3>
+          {secError && <div className="auth-alert error"><AlertCircle size={18} /><span>{secError}</span></div>}
+          {secSuccess && <div className="auth-alert success"><CheckCircle size={18} /><span>{secSuccess}</span></div>}
+          <form onSubmit={handleSecurity} className="settings-form">
+            {needsSetup && (
+              <div className="form-group">
+                <label>Yeni Şifre (opsiyonel)</label>
+                <div className="input-with-icon">
+                  <Lock size={18} />
+                  <input type="password" value={setupPassword} onChange={(e) => setSetupPassword(e.target.value)} placeholder="Kendi şifreni belirle (boş bırakabilirsin)" />
+                </div>
+              </div>
+            )}
+            <div className="form-group">
+              <label>Güvenlik Sorusu</label>
+              <select className="select-input" value={secQuestion} onChange={(e) => setSecQuestion(e.target.value)}>
+                {SECURITY_QUESTIONS.map((q) => <option key={q} value={q}>{q}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Cevap</label>
+              <div className="input-with-icon">
+                <ShieldQuestion size={18} />
+                <input type="text" value={secAnswer} onChange={(e) => setSecAnswer(e.target.value)} required placeholder="Cevabınız" />
+              </div>
+            </div>
+            <button type="submit" disabled={secLoading} className="save-btn">
+              <Save size={18} /> {secLoading ? 'Kaydediliyor...' : (needsSetup ? 'Kurulumu Tamamla' : 'Güvenlik Sorusunu Kaydet')}
+            </button>
+          </form>
+        </div>
+
+        {/* Admin: Kullanıcı Yönetimi */}
+        {isAdmin && <UserManagement token={token} currentUsername={username} />}
       </div>
     </div>
   );

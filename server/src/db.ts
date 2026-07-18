@@ -29,9 +29,21 @@ export const getDb = async () => {
             password_hash VARCHAR(255) NOT NULL,
             security_question VARCHAR(255) NOT NULL,
             security_answer_hash VARCHAR(255) NOT NULL,
-            streams TEXT
+            streams TEXT,
+            is_admin TINYINT(1) NOT NULL DEFAULT 0
         )
     `);
+
+    // Mevcut (eski) tablolar için otomatik migration: is_admin kolonu yoksa ekle.
+    // MySQL "ADD COLUMN IF NOT EXISTS" desteklemez; kolon zaten varsa ER_DUP_FIELDNAME atar → yutulur.
+    try {
+        await dbInstance.execute('ALTER TABLE users ADD COLUMN is_admin TINYINT(1) NOT NULL DEFAULT 0');
+    } catch (e: any) {
+        if (e?.code !== 'ER_DUP_FIELDNAME') throw e;
+    }
+
+    // rgurler kalıcı admin (idempotent — her açılışta güvenceye alır).
+    await dbInstance.execute("UPDATE users SET is_admin = 1 WHERE username = 'rgurler'");
 
     return dbInstance;
 };
