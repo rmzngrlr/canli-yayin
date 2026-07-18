@@ -28,7 +28,8 @@ const inFlight = new Map<string, Promise<string | null>>();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // --- Kalıcı (DB) cache: restart'ta çözülen id'ler korunur ---
-const loadFromDb = async (channel: string): Promise<{ videoId: string; at: number } | null> => {
+// TTL kontrolsüz ham okuma (hem taze cache hem "bayat fallback" için).
+const loadFromDbRaw = async (channel: string): Promise<{ videoId: string; at: number } | null> => {
     try {
         const db = await getDb();
         const [rows]: any = await db.execute(
@@ -36,13 +37,18 @@ const loadFromDb = async (channel: string): Promise<{ videoId: string; at: numbe
             [channel]
         );
         if (rows.length === 0) return null;
-        const at = Number(rows[0].updated_at);
-        if (Date.now() - at > CACHE_TTL_MS) return null; // bayat
-        return { videoId: rows[0].video_id, at };
+        return { videoId: rows[0].video_id, at: Number(rows[0].updated_at) };
     } catch (e) {
         console.error('youtube_cache read error:', e);
         return null;
     }
+};
+
+// TTL içindeyse döndürür (taze kalıcı cache).
+const loadFromDb = async (channel: string): Promise<{ videoId: string; at: number } | null> => {
+    const raw = await loadFromDbRaw(channel);
+    if (!raw) return null;
+    return Date.now() - raw.at > CACHE_TTL_MS ? null : raw;
 };
 
 const saveToDb = async (channel: string, videoId: string): Promise<void> => {
@@ -174,17 +180,31 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     // 3) Live resolve (API), then persist.
     try {
         const videoId = await resolveDeduped(channel);
-        cache.set(channel, { videoId: videoId || null, at: Date.now() });
-
-        if (!videoId) {
-            res.status(404).json({ error: 'Canlı yayın bulunamadı' });
+        if (videoId) {
+            cache.set(channel, { videoId, at: Date.now() });
+            saveToDb(channel, videoId); // fire-and-forget kalıcılaştırma
+            sendOk(res, videoId);
             return;
         }
 
-        saveToDb(channel, videoId); // fire-and-forget kalıcılaştırma
-        sendOk(res, videoId);
+        // 4) API çözemedi (429/quota/boş) → DB'de bayat da olsa son bilinen id
+        //    varsa onu kullan. 7/24 kanallarda id uzun süre sabit olduğundan,
+        //    quota tükense bile yayın açık kalır ("hiç yok"tan iyi).
+        const stale = await loadFromDbRaw(channel);
+        if (stale) {
+            cache.set(channel, { videoId: stale.videoId, at: Date.now() });
+            console.warn(`YouTube ${channel}: canlı çözüm başarısız, bayat cache kullanılıyor (${stale.videoId})`);
+            sendOk(res, stale.videoId);
+            return;
+        }
+
+        // 5) Hiç veri yok.
+        cache.set(channel, { videoId: null, at: Date.now() });
+        res.status(404).json({ error: 'Canlı yayın bulunamadı' });
     } catch (error) {
         console.error('YouTube resolve error:', error);
+        const stale = await loadFromDbRaw(channel);
+        if (stale) { sendOk(res, stale.videoId); return; }
         res.status(502).json({ error: 'Canlı yayın çözümlenemedi' });
     }
 });
