@@ -28,13 +28,21 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     try {
         const upstream = await fetch(`https://www.youtube.com/channel/${channel}/live`, {
             headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
                 'Accept-Language': 'tr,en;q=0.9',
+                // Skip YouTube's cookie-consent interstitial. Without this, some
+                // server IPs get the consent page, whose HTML carries unrelated
+                // promo videoIds — which is how wrong channels ended up embedded.
+                'Cookie': 'SOCS=CAISNQgDEitib3R0b21fY29uc2VudF9wYWdlEgJlbiADGgYIgL2ymgY; CONSENT=YES+',
             },
         });
 
         const html = await upstream.text();
-        const match = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+        // Prefer the canonical (main) video id over the first "videoId" in the
+        // page, which on a channel/consent page can be a recommendation.
+        const match =
+            html.match(/rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})"/) ||
+            html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
 
         if (!match) {
             res.status(404).json({ error: 'Canlı yayın bulunamadı' });
