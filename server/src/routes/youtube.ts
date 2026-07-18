@@ -110,21 +110,29 @@ const resolveViaApi = async (channel: string): Promise<string | null> => {
     return null;
 };
 
-// Fallback for local dev (no API key): scrape the /live page. Unreliable from
-// datacenter IPs, so only used when no key is configured.
+// /channel/<id>/live sayfasının canonical linkinden canlı video id'sini çıkarır.
+// QUOTA KULLANMAZ. Datacenter IP'den de canonical DOĞRU canlı id'yi veriyor
+// (test edildi: A Haber → n5dTru0GiLk). Yalnızca canonical'a bakar — kanal canlı
+// değilse null döner (sayfadaki önerilen videoyu yanlışlıkla döndürmez).
 const resolveViaScrape = async (channel: string): Promise<string | null> => {
-    const upstream = await fetch(`https://www.youtube.com/channel/${channel}/live`, {
-        headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept-Language': 'tr,en;q=0.9',
-            'Cookie': 'SOCS=CAISNQgDEitib3R0b21fY29uc2VudF9wYWdlEgJlbiADGgYIgL2ymgY; CONSENT=YES+',
-        },
-    });
-    const html = await upstream.text();
-    const match =
-        html.match(/rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})"/) ||
-        html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
-    return match ? match[1] : null;
+    try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 10000);
+        const upstream = await fetch(`https://www.youtube.com/channel/${channel}/live`, {
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Accept-Language': 'tr,en;q=0.9',
+                'Cookie': 'SOCS=CAISNQgDEitib3R0b21fY29uc2VudF9wYWdlEgJlbiADGgYIgL2ymgY; CONSENT=YES+',
+            },
+            signal: ctrl.signal,
+        });
+        clearTimeout(t);
+        const html = await upstream.text();
+        const m = html.match(/rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})"/);
+        return m ? m[1] : null;
+    } catch {
+        return null;
+    }
 };
 
 // One resolve per channel at a time; concurrent callers share the promise, and
@@ -135,8 +143,10 @@ const resolveDeduped = (channel: string): Promise<string | null> => {
     const p = (async () => {
         await acquire();
         try {
-            let videoId = await resolveViaApi(channel);
-            if (!videoId && !API_KEY) videoId = await resolveViaScrape(channel);
+            // Önce QUOTA-FREE scrape (datacenter'da da canonical doğru id veriyor);
+            // olmazsa (bot/consent sayfası vb.) güvenilir API'ye düş.
+            let videoId = await resolveViaScrape(channel);
+            if (!videoId) videoId = await resolveViaApi(channel);
             return videoId;
         } finally {
             release();
