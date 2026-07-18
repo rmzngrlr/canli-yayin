@@ -121,19 +121,20 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
         };
 
         // NTV-ONLY: proxy its CORS-less segments via the dedicated endpoint.
+        // EXTEND hls.js's default loader (don't wrap it): the ABR controller
+        // reads frag.loader.stats.loading, and a plain wrapper hides .stats,
+        // which crashed _abandonRulesCheck and stalled NTV to a black screen.
         // Every other channel keeps hls.js's default segment loader untouched.
         if (isNtvStream(streamUrl)) {
-          hlsConfig.fLoader = function (config) {
-            let loader = new Hls.DefaultConfig.loader(config);
-            this.abort = () => loader.abort();
-            this.destroy = () => loader.destroy();
-            this.load = (context, config, callbacks) => {
+          class NtvFragmentLoader extends Hls.DefaultConfig.loader {
+            load(context, cfg, callbacks) {
               if (context.url && context.url.includes('daioncdn.net') && !context.url.startsWith(SEGMENT_PROXY)) {
                 context.url = `${SEGMENT_PROXY}${encodeURIComponent(context.url)}`;
               }
-              loader.load(context, config, callbacks);
-            };
-          };
+              super.load(context, cfg, callbacks);
+            }
+          }
+          hlsConfig.fLoader = NtvFragmentLoader;
         }
 
         hls = new Hls(hlsConfig);
