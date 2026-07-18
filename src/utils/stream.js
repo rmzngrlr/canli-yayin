@@ -47,8 +47,7 @@ export const parseStreamUrl = async (url) => {
     'sozcu.com.tr/sozcu-televizyonu': 'UCOulx_rep5O4i9y6AyDqVvw',
     'haberglobal.com.tr/canli': 'UCtc-a9ZUIg0_5HpsPxEO7Qg',
     'cnnturk.com/canli-yayin': 'UCV6zcRug6Hqp1UX_FdyUeBg',
-    'ahaber.com.tr': 'UCKQhfw-lzz0uKnE1fY1PsAA',
-    'halktv.com.tr/canli-yayin': 'UCf_ResXZzE-o18zACUEmyvQ'
+    'ahaber.com.tr': 'UCKQhfw-lzz0uKnE1fY1PsAA'
   };
 
   for (const [key, channelId] of Object.entries(youtubeFastPath)) {
@@ -67,7 +66,9 @@ export const parseStreamUrl = async (url) => {
     // /api/stream-proxy üzerinden gider (CDN CORS vermiyor).
     'ntv.com.tr/canli-yayin': 'https://dogus.daioncdn.net/ntv/ntv.m3u8?ce=3',
     'haberturk.com/canliyayin': 'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b',
-    'haberturk.com/canli-yayin': 'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b'
+    'haberturk.com/canli-yayin': 'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b',
+    // Halk TV - daioncdn, playlist proxy (segmentleri ercdn'de CORS'lu, doğrudan).
+    'halktv.com.tr/canli-yayin': 'https://halktv.daioncdn.net/halktv/halktv.m3u8?app=c86957d3-74a7-44da-9ad2-dc358c769609'
   };
 
   for (const [key, streamLink] of Object.entries(fastPathTokens)) {

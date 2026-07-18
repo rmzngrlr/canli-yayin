@@ -16,7 +16,7 @@ export const PRESET_CHANNELS = [
   { name: 'NTV',          type: 'hls',     url: 'https://dogus.daioncdn.net/ntv/ntv.m3u8?ce=3' },
   { name: 'tv100',        type: 'youtube', channelId: 'UCndsdUW_oPLqpQJY9J8oIRg' },
   { name: '24 TV',        type: 'youtube', channelId: 'UCN7VYCsI4Lx1-J4_BtjoWUA' },
-  { name: 'Halk TV',      type: 'youtube', channelId: 'UCf_ResXZzE-o18zACUEmyvQ' },
+  { name: 'Halk TV',      type: 'hls',     url: 'https://halktv.daioncdn.net/halktv/halktv.m3u8?app=c86957d3-74a7-44da-9ad2-dc358c769609' },
   { name: 'Sözcü TV',     type: 'youtube', channelId: 'UCOulx_rep5O4i9y6AyDqVvw' },
   { name: 'TGRT Haber',   type: 'hls',     url: 'https://canli.tgrthaber.com/tgrt.m3u8' },
   { name: 'Haber Global', type: 'youtube', channelId: 'UCtc-a9ZUIg0_5HpsPxEO7Qg' },
