@@ -112,8 +112,20 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
     onAdd(s.id, s.name, s.url, s.type);
   };
 
+  // Tümünü ekle: state güncellemeleri toplu olduğu için tek tek onAdd çağırmak
+  // (her biri aynı eski listeyi baz alır) yalnızca sonuncuyu eklerdi. Bunun
+  // yerine tüm eksik kanalları tek listede birleştirip bir kerede kaydediyoruz.
   const addAllPresets = () => {
-    PRESET_CHANNELS.forEach((ch) => addPreset(ch));
+    const existingIds = new Set(streams.map((s) => s.id));
+    const newOnes = [];
+    for (const ch of PRESET_CHANNELS) {
+      if (isPresetAdded(ch)) continue;
+      const s = resolveChannel(ch);
+      if (existingIds.has(s.id)) continue;
+      existingIds.add(s.id);
+      newOnes.push(s);
+    }
+    if (newOnes.length) onReorder([...streams, ...newOnes]);
   };
 
   const remainingPresetCount = PRESET_CHANNELS.filter((ch) => !isPresetAdded(ch)).length;
