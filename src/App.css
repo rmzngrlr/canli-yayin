@@ -561,7 +561,7 @@ body, html, #root {
   max-height: 100%;
   gap: 0; /* No gap between screens */
   padding: 0;
-  background-color: #000;
+  background-color: var(--bg-color); /* boş ızgara hücreleri temaya uyar (açık temada beyaz) */
   /* Columns/Rows are set inline via style={} in App.jsx */
 }
 
