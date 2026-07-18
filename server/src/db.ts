@@ -45,5 +45,15 @@ export const getDb = async () => {
     // rgurler kalıcı admin (idempotent — her açılışta güvenceye alır).
     await dbInstance.execute("UPDATE users SET is_admin = 1 WHERE username = 'rgurler'");
 
+    // YouTube canlı-id kalıcı cache: backend restart'ında çözülen id'ler kaybolmasın
+    // (aksi halde her restart tüm kanalları yeniden çözer → gereksiz API yükü/429).
+    await dbInstance.execute(`
+        CREATE TABLE IF NOT EXISTS youtube_cache (
+            channel VARCHAR(32) PRIMARY KEY,
+            video_id VARCHAR(16) NOT NULL,
+            updated_at BIGINT NOT NULL
+        )
+    `);
+
     return dbInstance;
 };

@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { getDb } from '../db';
 
 const router = Router();
 
@@ -10,11 +11,12 @@ const router = Router();
 // returns YouTube's bot/recommendation page (wrong videos), so the API is used
 // when a key is present.
 //
-// TWO limits to respect:
-//  - Daily QUOTA: 100 units/search, 10k/day → long success cache keeps us safe.
-//  - Short-term RATE limit (HTTP 429): too many *concurrent* calls (e.g. all
-//    channels resolving at once after a restart) trip it. So we cap concurrency,
-//    back off + retry on 429, negatively-cache failures, and de-dupe per channel.
+// TWO API limits to respect:
+//  - Daily QUOTA: 100 units/search, 10k/day → long cache keeps us safe.
+//  - Short-term RATE limit (HTTP 429): too many *concurrent* calls trip it.
+// Defenses: long in-memory cache + PERSISTENT DB cache (survives restarts so a
+// restart doesn't re-resolve every channel), negative cache, per-channel dedupe,
+// a concurrency gate, and 429 backoff-retry.
 const API_KEY = process.env.YOUTUBE_API_KEY;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;  // 6 saat: başarılı id (quota koru)
 const NEG_TTL_MS = 30 * 1000;             // 30 sn: başarısızlık (retry API'yi bombalamasın)
@@ -25,7 +27,38 @@ const inFlight = new Map<string, Promise<string | null>>();
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// Basit eşzamanlılık kapısı: aynı anda MAX_CONCURRENT çağrı; gerisi sıraya girer.
+// --- Kalıcı (DB) cache: restart'ta çözülen id'ler korunur ---
+const loadFromDb = async (channel: string): Promise<{ videoId: string; at: number } | null> => {
+    try {
+        const db = await getDb();
+        const [rows]: any = await db.execute(
+            'SELECT video_id, updated_at FROM youtube_cache WHERE channel = ?',
+            [channel]
+        );
+        if (rows.length === 0) return null;
+        const at = Number(rows[0].updated_at);
+        if (Date.now() - at > CACHE_TTL_MS) return null; // bayat
+        return { videoId: rows[0].video_id, at };
+    } catch (e) {
+        console.error('youtube_cache read error:', e);
+        return null;
+    }
+};
+
+const saveToDb = async (channel: string, videoId: string): Promise<void> => {
+    try {
+        const db = await getDb();
+        await db.execute(
+            'INSERT INTO youtube_cache (channel, video_id, updated_at) VALUES (?, ?, ?) ' +
+            'ON DUPLICATE KEY UPDATE video_id = VALUES(video_id), updated_at = VALUES(updated_at)',
+            [channel, videoId, Date.now()]
+        );
+    } catch (e) {
+        console.error('youtube_cache write error:', e);
+    }
+};
+
+// --- Eşzamanlılık kapısı: aynı anda MAX_CONCURRENT çağrı; gerisi sıraya girer ---
 let active = 0;
 const waiters: Array<() => void> = [];
 const acquire = (): Promise<void> =>
@@ -108,6 +141,12 @@ const resolveDeduped = (channel: string): Promise<string | null> => {
     return p;
 };
 
+const sendOk = (res: Response, videoId: string) => {
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Cache-Control', 'no-store');
+    res.json({ videoId });
+};
+
 router.get('/', async (req: Request, res: Response): Promise<void> => {
     const channel = req.query.channel;
 
@@ -116,18 +155,23 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
         return;
     }
 
-    // Cache (success = long TTL, failure = short negative TTL).
+    // 1) In-memory cache (success = long TTL, failure = short negative TTL).
     const cached = cache.get(channel);
     if (cached && Date.now() - cached.at < (cached.videoId ? CACHE_TTL_MS : NEG_TTL_MS)) {
-        if (cached.videoId) {
-            res.set('Access-Control-Allow-Origin', '*');
-            res.json({ videoId: cached.videoId });
-        } else {
-            res.status(404).json({ error: 'Canlı yayın bulunamadı' });
-        }
+        if (cached.videoId) sendOk(res, cached.videoId);
+        else res.status(404).json({ error: 'Canlı yayın bulunamadı' });
         return;
     }
 
+    // 2) Persistent DB cache — restart sonrası API'ye hiç gitmeden döner.
+    const fromDb = await loadFromDb(channel);
+    if (fromDb) {
+        cache.set(channel, { videoId: fromDb.videoId, at: fromDb.at });
+        sendOk(res, fromDb.videoId);
+        return;
+    }
+
+    // 3) Live resolve (API), then persist.
     try {
         const videoId = await resolveDeduped(channel);
         cache.set(channel, { videoId: videoId || null, at: Date.now() });
@@ -137,9 +181,8 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
             return;
         }
 
-        res.set('Access-Control-Allow-Origin', '*');
-        res.set('Cache-Control', 'no-store');
-        res.json({ videoId });
+        saveToDb(channel, videoId); // fire-and-forget kalıcılaştırma
+        sendOk(res, videoId);
     } catch (error) {
         console.error('YouTube resolve error:', error);
         res.status(502).json({ error: 'Canlı yayın çözümlenemedi' });
