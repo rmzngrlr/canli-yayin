@@ -20,6 +20,8 @@ export const PRESET_CHANNELS = [
   { name: 'Sözcü TV',     type: 'youtube', channelId: 'UCOulx_rep5O4i9y6AyDqVvw' },
   { name: 'TGRT Haber',   type: 'hls',     url: 'https://canli.tgrthaber.com/tgrt.m3u8' },
   { name: 'Haber Global', type: 'youtube', channelId: 'UCtc-a9ZUIg0_5HpsPxEO7Qg' },
+  { name: 'Bengü Türk',   type: 'youtube', channelId: 'UChNgvcVZ_ggDdZ0zCcuuzFw' },
+  { name: 'tvnet',        type: 'youtube', channelId: 'UC8rh34IlJTN0lDZlTwzWzjg' },
 ];
 
 // Preset'i uygulamanın sakladığı yayın nesnesine dönüştürür ({id, name, type, url}).

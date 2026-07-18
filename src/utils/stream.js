@@ -47,7 +47,9 @@ export const parseStreamUrl = async (url) => {
     'sozcu.com.tr/sozcu-televizyonu': 'UCOulx_rep5O4i9y6AyDqVvw',
     'haberglobal.com.tr/canli': 'UCtc-a9ZUIg0_5HpsPxEO7Qg',
     'cnnturk.com/canli-yayin': 'UCV6zcRug6Hqp1UX_FdyUeBg',
-    'ahaber.com.tr': 'UCKQhfw-lzz0uKnE1fY1PsAA'
+    'ahaber.com.tr': 'UCKQhfw-lzz0uKnE1fY1PsAA',
+    'benguturk.com': 'UChNgvcVZ_ggDdZ0zCcuuzFw',
+    'tvnet.com.tr': 'UC8rh34IlJTN0lDZlTwzWzjg'
   };
 
   for (const [key, channelId] of Object.entries(youtubeFastPath)) {
