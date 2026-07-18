@@ -168,8 +168,6 @@ function Dashboard() {
   // Disable normal focus mode when on mobile portrait, it's handled separately
   const isPortraitFocusMode = !isMobilePortrait && isPortrait && !!focusedStreamId;
   const isDesktopPortraitUnfocused = !isMobilePortrait && isPortrait && !focusedStreamId;
-  // Geniş masaüstünde odak: büyük hero + sağda en fazla 2 küçük + kalan altta
-  const isLandscapeFocus = !isMobilePortrait && !isPortrait && !!focusedStreamId;
 
   // Grid Calculation
   const calculateGridDims = (count, hasFocus) => {
@@ -285,7 +283,7 @@ function Dashboard() {
       />
 
       <main
-        className={`video-layout-container ${isPanelOpen ? 'panel-open' : ''} ${isPortraitFocusMode ? 'portrait-focus-mode-parent' : ''} ${isLandscapeFocus ? 'landscape-focus-parent' : ''} ${isMobilePortrait ? 'mobile-portrait-parent' : ''} ${isDesktopPortraitUnfocused ? 'desktop-portrait-unfocused-parent' : ''}`}
+        className={`video-layout-container ${isPanelOpen ? 'panel-open' : ''} ${isPortraitFocusMode ? 'portrait-focus-mode-parent' : ''} ${isMobilePortrait ? 'mobile-portrait-parent' : ''} ${isDesktopPortraitUnfocused ? 'desktop-portrait-unfocused-parent' : ''}`}
       >
         {streams.length === 0 && (
           <div className="empty-state">
@@ -331,60 +329,6 @@ function Dashboard() {
               ))}
             </div>
           </>
-        ) : streams.length > 0 && isLandscapeFocus ? (
-          // Geniş masaüstü + odak: büyük hero + sağda en fazla 2 küçük + kalan altta şerit
-          <div className="landscape-focus-container">
-            <div className="lf-top">
-              {streams.filter(s => s.id === focusedStreamId).map((stream) => (
-                <div key={stream.id} className="lf-hero video-cell">
-                  <div className="video-content">
-                    <StreamPlayer
-                      streamKey={stream.id}
-                      streamType={stream.type}
-                      streamUrl={stream.url}
-                      label={stream.name}
-                      isFocused={true}
-                      onToggleFocus={() => toggleFocus(stream.id)}
-                    />
-                  </div>
-                </div>
-              ))}
-              <div className="lf-side">
-                {streams.filter(s => s.id !== focusedStreamId).slice(0, 4).map((stream) => (
-                  <div key={stream.id} className="video-cell">
-                    <div className="video-content">
-                      <StreamPlayer
-                        streamKey={stream.id}
-                        streamType={stream.type}
-                        streamUrl={stream.url}
-                        label={stream.name}
-                        isFocused={false}
-                        onToggleFocus={() => toggleFocus(stream.id)}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            {streams.filter(s => s.id !== focusedStreamId).length > 4 && (
-              <div className="lf-bottom">
-                {streams.filter(s => s.id !== focusedStreamId).slice(4).map((stream) => (
-                  <div key={stream.id} className="video-cell">
-                    <div className="video-content">
-                      <StreamPlayer
-                        streamKey={stream.id}
-                        streamType={stream.type}
-                        streamUrl={stream.url}
-                        label={stream.name}
-                        isFocused={false}
-                        onToggleFocus={() => toggleFocus(stream.id)}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         ) : streams.length > 0 && (
           <div className={`auto-grid-container ${isMobilePortrait ? 'mobile-portrait-mode' : ''} ${isDesktopPortraitUnfocused ? 'desktop-portrait-unfocused-mode' : ''}`} style={gridStyle}>
             {streams.map((stream) => {
