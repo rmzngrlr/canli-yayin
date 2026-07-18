@@ -10,35 +10,65 @@ const router = Router();
 // returns YouTube's bot/recommendation page (wrong videos), so the API is used
 // when a key is present.
 //
-// QUOTA IS THE BINDING CONSTRAINT: each search costs 100 of the 10k/day free
-// units → only 100 searches/day. With N always-on channels and a T-hour cache,
-// daily cost ≈ N * (24/T) * 100 units. So we (a) cache successes for a long TTL,
-// (b) negatively-cache failures briefly so client retries don't hammer the API,
-// and (c) de-dupe concurrent requests for the same channel into one API call.
+// TWO limits to respect:
+//  - Daily QUOTA: 100 units/search, 10k/day → long success cache keeps us safe.
+//  - Short-term RATE limit (HTTP 429): too many *concurrent* calls (e.g. all
+//    channels resolving at once after a restart) trip it. So we cap concurrency,
+//    back off + retry on 429, negatively-cache failures, and de-dupe per channel.
 const API_KEY = process.env.YOUTUBE_API_KEY;
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000;  // 6 saat: başarılı id'yi uzun tut (quota koru)
-const NEG_TTL_MS = 30 * 1000;             // 30 sn: başarısızlığı kısa tut (retry API'yi bombalamasın)
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;  // 6 saat: başarılı id (quota koru)
+const NEG_TTL_MS = 30 * 1000;             // 30 sn: başarısızlık (retry API'yi bombalamasın)
+const MAX_CONCURRENT = 2;                 // aynı anda en fazla 2 API çağrısı (429 önler)
+
 const cache = new Map<string, { videoId: string | null; at: number }>();
 const inFlight = new Map<string, Promise<string | null>>();
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Basit eşzamanlılık kapısı: aynı anda MAX_CONCURRENT çağrı; gerisi sıraya girer.
+let active = 0;
+const waiters: Array<() => void> = [];
+const acquire = (): Promise<void> =>
+    new Promise((res) => {
+        if (active < MAX_CONCURRENT) { active++; res(); }
+        else waiters.push(res);
+    });
+const release = () => {
+    const next = waiters.shift();
+    if (next) next();   // slot devredildi (active sabit)
+    else active--;      // boşaldı
+};
 
 const resolveViaApi = async (channel: string): Promise<string | null> => {
     if (!API_KEY) return null;
     const url =
         'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&eventType=live' +
         `&channelId=${channel}&key=${API_KEY}`;
-    const r = await fetch(url);
-    if (!r.ok) {
+
+    // 429 / kısa vadeli rate limit → artan bekleme ile 3 kez dene.
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const r = await fetch(url);
+        if (r.ok) {
+            const data: any = await r.json();
+            return data?.items?.[0]?.id?.videoId || null;
+        }
         const body = await r.text().catch(() => '');
-        const quota = r.status === 403 && /quota/i.test(body);
+        const rateLimited = r.status === 429 || (r.status === 403 && /rateLimit/i.test(body));
+        if (rateLimited && attempt < 2) {
+            await sleep(800 * (attempt + 1)); // 0.8s, 1.6s
+            continue;
+        }
+        const quota = r.status === 403 && /quotaExceeded/i.test(body);
         console.error(
             `YouTube API error: ${r.status}` +
-            (quota ? ' — QUOTA EXCEEDED (günlük 10k birim limiti dolmuş; Pasifik gece yarısı sıfırlanır)' : ''),
-            body.slice(0, 200)
+            (quota ? ' — QUOTA EXCEEDED (günlük 10k birim limiti; Pasifik gece yarısı sıfırlanır)'
+                   : rateLimited ? ' — RATE LIMIT (kısa vadeli; eşzamanlı istek fazlalığı)'
+                   : ''),
+            body.slice(0, 150)
         );
         return null;
     }
-    const data: any = await r.json();
-    return data?.items?.[0]?.id?.videoId || null;
+    return null;
 };
 
 // Fallback for local dev (no API key): scrape the /live page. Unreliable from
@@ -58,14 +88,20 @@ const resolveViaScrape = async (channel: string): Promise<string | null> => {
     return match ? match[1] : null;
 };
 
-// One resolve per channel at a time; concurrent callers share the same promise.
+// One resolve per channel at a time; concurrent callers share the promise, and
+// the actual API call goes through the concurrency gate.
 const resolveDeduped = (channel: string): Promise<string | null> => {
-    let p = inFlight.get(channel);
-    if (p) return p;
-    p = (async () => {
-        let videoId = await resolveViaApi(channel);
-        if (!videoId && !API_KEY) videoId = await resolveViaScrape(channel);
-        return videoId;
+    const existing = inFlight.get(channel);
+    if (existing) return existing;
+    const p = (async () => {
+        await acquire();
+        try {
+            let videoId = await resolveViaApi(channel);
+            if (!videoId && !API_KEY) videoId = await resolveViaScrape(channel);
+            return videoId;
+        } finally {
+            release();
+        }
     })();
     inFlight.set(channel, p);
     p.finally(() => inFlight.delete(channel));
