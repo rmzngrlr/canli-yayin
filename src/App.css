@@ -419,7 +419,13 @@ body, html, #root {
 .stream-list {
   flex: 1;
   overflow-y: auto;
+  scrollbar-gutter: stable; /* Scroll çubuğu belirip kaybolurken kart genişliği kaymasın */
   padding: 20px;
+}
+
+.empty-msg {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
 }
 
 .sortable-list {
@@ -613,7 +619,18 @@ body, html, #root {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  color: #333;
+  gap: 6px;
+  background: var(--bg-color);
+  color: var(--text-secondary); /* alt açıklama metni */
+}
+
+.empty-state h2 {
+  margin: 0;
+  color: var(--text-primary); /* başlık: koyu temada açık, açık temada koyu */
+}
+
+.empty-state p {
+  margin: 0;
 }
 
 /* Auth Styles */

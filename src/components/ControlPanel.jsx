@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Maximize, Minimize, Settings, Tv, Check, ChevronDown, Sun, Moon } from 'lucide-react';
+import { Plus, Trash2, X, LayoutGrid, GripVertical, Edit2, Save, RotateCcw, Maximize, Minimize, Settings, Tv, Check, ChevronDown, Sun, Moon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { parseStreamUrl } from '../utils/stream';
 import { PRESET_CHANNELS, resolveChannel } from '../utils/channels';
@@ -163,7 +163,7 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
   return (
     <div className={`control-panel ${isOpen ? 'open' : ''}`}>
       <div className="panel-header">
-        <h2><MonitorPlay size={24} /> Yayın Yönetimi</h2>
+        <h2><LayoutGrid size={22} style={{ color: 'var(--accent-color)' }} /> Yayın Yönetimi</h2>
         <div className="header-actions" style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
           <button className="icon-btn" onClick={toggleTheme} title={theme === 'dark' ? "Açık temaya geç" : "Koyu temaya geç"}>
             {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
