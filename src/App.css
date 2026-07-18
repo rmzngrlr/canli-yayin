@@ -433,8 +433,10 @@ body, html, #root {
 
 .stream-info {
   flex: 1;
+  min-width: 0; /* flex çocuğunda ellipsis'in çalışması için */
   display: flex;
   flex-direction: column;
+  gap: 2px;
   overflow: hidden;
 }
 
@@ -449,6 +451,10 @@ body, html, #root {
   font-family: monospace;
   font-size: 0.8rem;
   color: var(--text-secondary);
+  /* Uzun id'ler (YouTube kanal id'si) alt satıra taşıp kartı büyütmesin */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .action-buttons {
