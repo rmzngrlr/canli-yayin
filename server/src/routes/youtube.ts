@@ -138,8 +138,11 @@ const resolveViaScrape = async (channel: string): Promise<string | null> => {
             [
                 '-sL', '--max-time', '15',
                 '-A', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                '-H', 'Cookie: SOCS=CAISNQgDEitib3R0b21fY29uc2VudF9wYWdlEgJlbiADGgYIgL2ymgY; CONSENT=YES+',
-                `https://www.youtube.com/channel/${channel}/live`,
+                // AB/GDPR IP'lerinde YouTube consent sayfası zorluyor. "accept" durumundaki
+                // SOCS çerezi + bpctr parametresi consent redirect'ini aşar (kullanıcının AB
+                // sunucusunda test edildi → A Haber canlı id döndü).
+                '-H', 'Cookie: SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg; CONSENT=YES+',
+                `https://www.youtube.com/channel/${channel}/live?bpctr=9999999999&has_verified=1`,
             ],
             { maxBuffer: 12 * 1024 * 1024, encoding: 'utf8', timeout: 18000 }
         );
