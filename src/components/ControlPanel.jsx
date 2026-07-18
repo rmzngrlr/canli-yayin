@@ -93,12 +93,22 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
     setError('');
   };
 
-  // Hazır kanalları tek tıkla ekleme
-  const isPresetAdded = (ch) => streams.some((s) => s.id === resolveChannel(ch).id);
+  // Hazır kanalları tek tıkla ekleme.
+  // Eşleşmeyi id'ye ek olarak isim ve (YouTube için) kanal id'siyle de yaparız;
+  // böylece kanal eski bir seed'den ya da farklı bir id ile eklenmiş olsa bile
+  // chip doğru şekilde "ekli" (yeşil) görünür.
+  const isPresetAdded = (ch) => {
+    const resolved = resolveChannel(ch);
+    return streams.some((s) =>
+      s.id === resolved.id ||
+      s.name === ch.name ||
+      (ch.channelId && typeof s.url === 'string' && s.url.includes(ch.channelId))
+    );
+  };
 
   const addPreset = (ch) => {
+    if (isPresetAdded(ch)) return;
     const s = resolveChannel(ch);
-    if (streams.some((x) => x.id === s.id)) return;
     onAdd(s.id, s.name, s.url, s.type);
   };
 
