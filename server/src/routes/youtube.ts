@@ -20,7 +20,10 @@ const router = Router();
 const API_KEY = process.env.YOUTUBE_API_KEY;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;  // 6 saat: başarılı id (quota koru)
 const NEG_TTL_MS = 30 * 1000;             // 30 sn: başarısızlık (retry API'yi bombalamasın)
-const MAX_CONCURRENT = 2;                 // aynı anda en fazla 2 API çağrısı (429 önler)
+const MAX_CONCURRENT = 1;                 // tam sıralı çözümleme (agresif 429'a karşı)
+const API_MIN_INTERVAL = 700;             // art arda API çağrıları arası min. gecikme (ms)
+
+let lastApiCall = 0;
 
 const cache = new Map<string, { videoId: string | null; at: number }>();
 const inFlight = new Map<string, Promise<string | null>>();
@@ -80,6 +83,12 @@ const release = () => {
 
 const resolveViaApi = async (channel: string): Promise<string | null> => {
     if (!API_KEY) return null;
+
+    // Art arda çağrılar arası minimum aralık: agresif rate-limit'i (429) önler.
+    const gap = lastApiCall + API_MIN_INTERVAL - Date.now();
+    if (gap > 0) await sleep(gap);
+    lastApiCall = Date.now();
+
     const url =
         'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&eventType=live' +
         `&channelId=${channel}&key=${API_KEY}`;
@@ -129,8 +138,14 @@ const resolveViaScrape = async (channel: string): Promise<string | null> => {
         clearTimeout(t);
         const html = await upstream.text();
         const m = html.match(/rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})"/);
-        return m ? m[1] : null;
-    } catch {
+        if (m) {
+            console.log(`YouTube scrape OK: ${channel} -> ${m[1]}`);
+            return m[1];
+        }
+        console.warn(`YouTube scrape başarısız: ${channel} (canonical yok — IP'ye bot/consent sayfası veriliyor olabilir)`);
+        return null;
+    } catch (e: any) {
+        console.warn(`YouTube scrape hata: ${channel} — ${e?.name || e}`);
         return null;
     }
 };
