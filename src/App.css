@@ -1330,59 +1330,55 @@ body, html, #root {
   gap: 6px;
   padding: 6px;
   box-sizing: border-box;
+  overflow: hidden;
 }
 
-/* Üst bölüm: hero + sağ sütun (2 küçük) yan yana */
+/* Üst: hero (16:9) + sağda 2x2 dört küçük (16:9). Hero ile sağ blok eşit
+   genişlikte olduğundan aynı yükseklikte olur; tüm kutular 16:9 kalır (kırpılmaz). */
 .lf-top {
   display: flex;
+  align-items: flex-start;
   gap: 6px;
-  flex: 1 1 auto;
-  min-height: 0;
+  width: 100%;
+  flex-shrink: 0;
 }
 
 .lf-hero {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
-  height: 100%;
+  aspect-ratio: 16 / 9;
   border-radius: 4px;
 }
 
 .lf-side {
-  display: grid;
-  grid-template-columns: 1fr 1fr; /* 2 sütun */
-  grid-auto-rows: 1fr;            /* 2 satır eşit → 2x2 = 4 küçük */
-  gap: 6px;
-  flex-shrink: 0;
-  width: 34%;
-  min-width: 260px;
-  max-width: 640px;
-  height: 100%;
-}
-
-/* 4 küçük (2x2) hero'nun sağını doldurur; video cover ile */
-.lf-side .video-cell {
+  flex: 1 1 0;
   min-width: 0;
-  min-height: 0;
-  width: 100%;
-  height: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
 }
 
-/* Alt bölüm: kalan yayınlar, yatay şerit (çoksa yatay kaydırılır) */
+.lf-side .video-cell {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+/* Alt: kalan yayınlar 16:9 kartlar; birden çok sıraya yayılır, gerekirse kaydırılır. */
 .lf-bottom {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-  height: 24%;
+  flex: 1 1 auto;
   min-height: 0;
   margin-top: 2px;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 6px;
 }
 
 .lf-bottom .video-cell {
-  flex: 0 0 auto;
-  height: 100%;
-  width: auto;
+  width: 100%;
   aspect-ratio: 16 / 9;
 }
 
