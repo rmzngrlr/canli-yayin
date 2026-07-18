@@ -134,9 +134,8 @@ const resolveViaScrape = async (channel: string): Promise<string | null> => {
         const { stdout } = await execFileAsync(
             'curl',
             [
-                '-sL', '--max-time', '15', '--compressed',
+                '-sL', '--max-time', '15',
                 '-A', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                '-H', 'Accept-Language: tr,en;q=0.9',
                 '-H', 'Cookie: SOCS=CAISNQgDEitib3R0b21fY29uc2VudF9wYWdlEgJlbiADGgYIgL2ymgY; CONSENT=YES+',
                 `https://www.youtube.com/channel/${channel}/live`,
             ],
