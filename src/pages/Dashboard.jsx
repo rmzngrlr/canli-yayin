@@ -350,7 +350,7 @@ function Dashboard() {
                 </div>
               ))}
               <div className="lf-side">
-                {streams.filter(s => s.id !== focusedStreamId).slice(0, 2).map((stream) => (
+                {streams.filter(s => s.id !== focusedStreamId).slice(0, 4).map((stream) => (
                   <div key={stream.id} className="video-cell">
                     <div className="video-content">
                       <StreamPlayer
@@ -366,9 +366,9 @@ function Dashboard() {
                 ))}
               </div>
             </div>
-            {streams.filter(s => s.id !== focusedStreamId).length > 2 && (
+            {streams.filter(s => s.id !== focusedStreamId).length > 4 && (
               <div className="lf-bottom">
-                {streams.filter(s => s.id !== focusedStreamId).slice(2).map((stream) => (
+                {streams.filter(s => s.id !== focusedStreamId).slice(4).map((stream) => (
                   <div key={stream.id} className="video-cell">
                     <div className="video-content">
                       <StreamPlayer

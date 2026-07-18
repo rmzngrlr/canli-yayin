@@ -1348,22 +1348,23 @@ body, html, #root {
 }
 
 .lf-side {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr 1fr; /* 2 sütun */
+  grid-auto-rows: 1fr;            /* 2 satır eşit → 2x2 = 4 küçük */
   gap: 6px;
   flex-shrink: 0;
-  width: 20%;
-  min-width: 160px;
-  max-width: 360px;
+  width: 34%;
+  min-width: 260px;
+  max-width: 640px;
   height: 100%;
 }
 
-/* 2 küçük hero yüksekliğini dikey böler; video cover ile doldurur */
+/* 4 küçük (2x2) hero'nun sağını doldurur; video cover ile */
 .lf-side .video-cell {
-  flex: 1 1 0;
+  min-width: 0;
   min-height: 0;
   width: 100%;
-  height: auto;
+  height: 100%;
 }
 
 /* Alt bölüm: kalan yayınlar, yatay şerit (çoksa yatay kaydırılır) */
