@@ -34,15 +34,35 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
   const youtubeVideoId = ytChannelId ? liveVideoId : streamKey;
 
   // Resolve the channel's current live video id from the backend.
+  // Retry until it resolves: on a cold backend (empty resolver cache after a
+  // restart) many channels resolve at once and some requests are slow/dropped;
+  // a single attempt would leave the cell stuck on "yükleniyor" forever. Retrying
+  // every few seconds lets it recover on its own once the backend cache warms up.
   useEffect(() => {
     if (!ytChannelId) return;
     let cancelled = false;
+    let timer;
     setLiveVideoId(null);
-    fetch(`/api/youtube-live?channel=${encodeURIComponent(ytChannelId)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (!cancelled && d && d.videoId) setLiveVideoId(d.videoId); })
-      .catch(() => {});
-    return () => { cancelled = true; };
+
+    const attempt = (triesLeft) => {
+      fetch(`/api/youtube-live?channel=${encodeURIComponent(ytChannelId)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (cancelled) return;
+          if (d && d.videoId) {
+            setLiveVideoId(d.videoId);
+          } else if (triesLeft > 0) {
+            timer = setTimeout(() => attempt(triesLeft - 1), 5000);
+          }
+        })
+        .catch(() => {
+          if (!cancelled && triesLeft > 0) timer = setTimeout(() => attempt(triesLeft - 1), 5000);
+        });
+    };
+
+    attempt(12); // ~1 dk boyunca 5 sn aralıkla dene
+
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, [ytChannelId]);
 
   useEffect(() => {
