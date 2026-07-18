@@ -645,6 +645,9 @@ body, html, #root {
   align-items: center;
   justify-content: center;
   min-height: 100vh;
+  min-height: 100dvh; /* mobil: adres çubuğu açılıp kapanınca zıplamasın */
+  padding: 20px;
+  box-sizing: border-box;
   background-color: var(--bg-color);
   color: var(--text-primary);
   font-family: var(--font-family);
@@ -652,11 +655,20 @@ body, html, #root {
 
 .auth-card {
   background-color: var(--surface-solid);
-  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
   padding: 40px;
   width: 100%;
-  max-width: 450px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  max-width: 420px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15); /* iki temada da yumuşak */
+}
+
+/* Mobil: kart kenarlara yapışmasın, iç boşluk daralsın */
+@media (max-width: 480px) {
+  .auth-card {
+    padding: 28px 22px;
+    border-radius: 14px;
+  }
 }
 
 .auth-header {
@@ -736,7 +748,7 @@ body, html, #root {
   border: 1px solid var(--border-color);
   border-radius: 8px;
   color: var(--text-primary);
-  font-size: 15px;
+  font-size: 16px; /* iOS'ta input'a odaklanınca otomatik zoom olmasın (>=16px) */
   transition: border-color 0.2s;
   box-sizing: border-box;
 }
@@ -748,7 +760,7 @@ body, html, #root {
   border: 1px solid var(--border-color);
   border-radius: 8px;
   color: var(--text-primary);
-  font-size: 15px;
+  font-size: 16px; /* iOS zoom önleme */
   transition: border-color 0.2s;
   box-sizing: border-box;
 }
