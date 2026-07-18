@@ -20,7 +20,7 @@
 /* --- App Container & Global --- */
 /* GörüntüX temasından uyarlandı: X-mavisi vurgu, Outfit fontu, cam kartlar. */
 :root {
-  --panel-width: 320px;
+  --panel-width: 360px;
   --bg-color: #0a0e17;
   --surface-color: rgba(14, 20, 31, 0.95);
   --surface-solid: #0e141f;
@@ -143,7 +143,13 @@ body, html, #root {
     align-items: center;
     gap: 8px; /* Adds space between icon and text */
     margin: 0;
-    font-size: 1.25rem;
+    font-size: 1.2rem;
+    white-space: nowrap; /* başlık tek satırda kalsın, ikonla yan yana */
+}
+
+/* Sağ üstteki eylem ikonları başlığı sıkıştırıp satır kaydırmasın */
+.panel-header .header-actions {
+    flex-shrink: 0;
 }
 
 .header-actions {
@@ -527,7 +533,7 @@ body, html, #root {
 /* --- Main Layout Container --- */
 .video-layout-container {
   flex: 1;
-  background-color: #000;
+  background-color: var(--bg-color); /* boşken temaya uyar; video hücreleri kendi içinde siyah */
   height: 100%;
   width: 100%;
   overflow: hidden; /* CRITICAL: No scroll inside main container */
@@ -640,7 +646,7 @@ body, html, #root {
   justify-content: center;
   min-height: 100vh;
   background-color: var(--bg-color);
-  color: #fff;
+  color: var(--text-primary);
   font-family: var(--font-family);
 }
 
@@ -729,7 +735,7 @@ body, html, #root {
   background-color: var(--input-bg);
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  color: #fff;
+  color: var(--text-primary);
   font-size: 15px;
   transition: border-color 0.2s;
   box-sizing: border-box;
@@ -741,7 +747,7 @@ body, html, #root {
   background-color: var(--input-bg);
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  color: #fff;
+  color: var(--text-primary);
   font-size: 15px;
   transition: border-color 0.2s;
   box-sizing: border-box;
@@ -805,7 +811,7 @@ body, html, #root {
 
 .auth-btn-secondary:hover:not(:disabled) {
   background-color: var(--input-bg);
-  color: #fff;
+  color: var(--text-primary);
 }
 
 .form-actions {
@@ -843,7 +849,7 @@ body, html, #root {
 .settings-container {
   min-height: 100vh;
   background-color: var(--bg-color);
-  color: #fff;
+  color: var(--text-primary);
   padding: 40px 20px;
   font-family: var(--font-family);
 }
@@ -866,7 +872,7 @@ body, html, #root {
 }
 
 .back-link:hover {
-  color: #fff;
+  color: var(--text-primary);
 }
 
 .user-info {
@@ -974,7 +980,7 @@ body, html, #root {
 
 .settings-link:hover {
   background-color: var(--input-bg);
-  color: #fff;
+  color: var(--text-primary);
 }
 
 /* --- PORTRAIT FOCUS MODE --- */
@@ -988,7 +994,7 @@ body, html, #root {
   overflow: hidden; /* Hide main overflow */
   height: 100%;
   width: 100%;
-  background-color: #000;
+  background-color: var(--bg-color);
 }
 
 /* Top focused video stays fixed */
