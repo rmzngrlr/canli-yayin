@@ -5,6 +5,10 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Canlı Yayın Takip Paneli</title>
+    <script>
+      // Kaydedilmiş temayı render'dan önce uygula (yanıp sönmeyi önler).
+      document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark';
+    </script>
   </head>
   <body>
     <div id="root"></div>

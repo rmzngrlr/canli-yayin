@@ -37,7 +37,31 @@
   --pinned-color: #1d9bf0;
   --btn-hover: rgba(255, 255, 255, 0.06);
   --accent-gradient: linear-gradient(90deg, #1d9bf0, #00ba7c);
+  --overlay-soft: rgba(255, 255, 255, 0.05);
+  --overlay: rgba(255, 255, 255, 0.08);
+  --chip-bg: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+  --chip-icon-bg: rgba(255, 255, 255, 0.1);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.15);
   --font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Açık (light) tema — GörüntüX'ten. Kök öğedeki data-theme="light" ile açılır. */
+:root[data-theme="light"] {
+  --bg-color: #f5f8fa;
+  --surface-color: rgba(255, 255, 255, 0.85);
+  --surface-solid: #ffffff;
+  --card-color: #ffffff;
+  --input-bg: #ffffff;
+  --border-color: rgba(0, 0, 0, 0.1);
+  --text-primary: #0f1419;
+  --text-secondary: #536471;
+  --btn-hover: rgba(0, 0, 0, 0.05);
+  --accent-glow: rgba(29, 155, 240, 0.12);
+  --overlay-soft: rgba(0, 0, 0, 0.03);
+  --overlay: rgba(0, 0, 0, 0.06);
+  --chip-bg: #ffffff;
+  --chip-icon-bg: rgba(0, 0, 0, 0.06);
+  --scrollbar-thumb: rgba(0, 0, 0, 0.2);
 }
 
 * {
@@ -57,8 +81,8 @@ body, html, #root {
 
 /* --- İnce, tema uyumlu scroll çubuğu --- */
 * {
-  scrollbar-width: thin;                                  /* Firefox */
-  scrollbar-color: rgba(255, 255, 255, 0.15) transparent; /* Firefox: thumb track */
+  scrollbar-width: thin;                              /* Firefox */
+  scrollbar-color: var(--scrollbar-thumb) transparent; /* Firefox: thumb track */
 }
 ::-webkit-scrollbar {
   width: 6px;
@@ -68,7 +92,7 @@ body, html, #root {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--scrollbar-thumb);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
@@ -262,7 +286,7 @@ body, html, #root {
 
 .preset-toggle:hover {
   color: var(--text-primary);
-  background-color: rgba(255, 255, 255, 0.03);
+  background-color: var(--overlay-soft);
 }
 
 .preset-toggle-label {
@@ -325,7 +349,7 @@ body, html, #root {
   padding: 7px 12px 7px 8px;
   border-radius: 999px;
   border: 1px solid var(--border-color);
-  background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+  background: var(--chip-bg);
   color: var(--text-primary);
   font-size: 0.8rem;
   font-weight: 500;
@@ -351,7 +375,7 @@ body, html, #root {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: var(--chip-icon-bg);
   color: var(--text-primary);
   flex-shrink: 0;
 }
@@ -423,7 +447,7 @@ body, html, #root {
 
 .stream-item:active {
   cursor: grabbing;
-  background-color: rgba(255,255,255,0.08);
+  background-color: var(--overlay);
 }
 
 .drag-handle-icon {
