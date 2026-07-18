@@ -103,6 +103,7 @@ body, html, #root {
   position: relative;
   width: 100vw;
   height: 100vh;
+  height: 100dvh; /* mobil: adres/araç çubuğu hariç görünen yükseklik — son yayın kesilmesin */
   display: flex;
   overflow: hidden;
 }
@@ -1106,6 +1107,8 @@ body, html, #root {
   display: block; /* Disable flex centering */
   overflow-y: auto; /* Allow vertical scrolling */
   height: 100%;
+  padding-bottom: env(safe-area-inset-bottom, 0px); /* çentik/home-bar altında son yayın kalmasın */
+  -webkit-overflow-scrolling: touch;
 }
 
 .auto-grid-container.mobile-portrait-mode {
