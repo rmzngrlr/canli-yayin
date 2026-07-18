@@ -55,6 +55,26 @@ body, html, #root {
   overflow: hidden; /* CRITICAL: No global scroll */
 }
 
+/* --- İnce, tema uyumlu scroll çubuğu --- */
+* {
+  scrollbar-width: thin;                                  /* Firefox */
+  scrollbar-color: rgba(255, 255, 255, 0.15) transparent; /* Firefox: thumb track */
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-color);
+}
+
 .app-container {
   position: relative;
   width: 100vw;
@@ -249,10 +269,8 @@ body, html, #root {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.82rem;
+  font-size: 0.9rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .preset-toggle-right {
