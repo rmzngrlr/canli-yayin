@@ -71,9 +71,12 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
                 // /api/stream-proxy exactly as before.
                 const proxyBase = isNtvStream(originalUrl) ? SEGMENT_PROXY : STREAM_PROXY;
 
-                // Determine if this is an m3u8 playlist to apply cache busting
+                // Cache-bust ONLY for non-NTV daioncdn. NTV (dogus) copies the
+                // nocache param into the variant URLs it returns, so adding it a
+                // second time makes a duplicate param and dogus then returns
+                // HTTP 500. NTV therefore uses its original URL unchanged.
                 let bypassCacheUrl = originalUrl;
-                if (originalUrl.includes('.m3u8')) {
+                if (proxyBase === STREAM_PROXY && originalUrl.includes('.m3u8')) {
                   const cacheBuster = `nocache=${Date.now()}`;
                   bypassCacheUrl = originalUrl + (originalUrl.includes('?') ? '&' : '?') + cacheBuster;
                 }
