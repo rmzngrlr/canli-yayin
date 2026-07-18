@@ -1,5 +1,9 @@
 import { Router, Request, Response } from 'express';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import { getDb } from '../db';
+
+const execFileAsync = promisify(execFile);
 
 const router = Router();
 
@@ -120,32 +124,33 @@ const resolveViaApi = async (channel: string): Promise<string | null> => {
 };
 
 // /channel/<id>/live sayfasının canonical linkinden canlı video id'sini çıkarır.
-// QUOTA KULLANMAZ. Datacenter IP'den de canonical DOĞRU canlı id'yi veriyor
-// (test edildi: A Haber → n5dTru0GiLk). Yalnızca canonical'a bakar — kanal canlı
-// değilse null döner (sayfadaki önerilen videoyu yanlışlıkla döndürmez).
+// QUOTA KULLANMAZ. Node'un fetch'i (undici) bu sunucu IP'sinde YouTube tarafından
+// bot algılanıp consent sayfası alıyordu; gerçek `curl` ise normal sayfayı alıyor
+// (aynı IP'de curl ile test edildi → çalışıyor). Bu yüzden curl'ü çağırıyoruz.
+// channel zaten ^UC[\w-]{22}$ ile doğrulanmış; execFile (shell yok) → injection yok.
+// Yalnızca canonical'a bakar — kanal canlı değilse null döner.
 const resolveViaScrape = async (channel: string): Promise<string | null> => {
     try {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 10000);
-        const upstream = await fetch(`https://www.youtube.com/channel/${channel}/live`, {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                'Accept-Language': 'tr,en;q=0.9',
-                'Cookie': 'SOCS=CAISNQgDEitib3R0b21fY29uc2VudF9wYWdlEgJlbiADGgYIgL2ymgY; CONSENT=YES+',
-            },
-            signal: ctrl.signal,
-        });
-        clearTimeout(t);
-        const html = await upstream.text();
-        const m = html.match(/rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})"/);
+        const { stdout } = await execFileAsync(
+            'curl',
+            [
+                '-sL', '--max-time', '15', '--compressed',
+                '-A', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                '-H', 'Accept-Language: tr,en;q=0.9',
+                '-H', 'Cookie: SOCS=CAISNQgDEitib3R0b21fY29uc2VudF9wYWdlEgJlbiADGgYIgL2ymgY; CONSENT=YES+',
+                `https://www.youtube.com/channel/${channel}/live`,
+            ],
+            { maxBuffer: 12 * 1024 * 1024, encoding: 'utf8', timeout: 18000 }
+        );
+        const m = stdout.match(/rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})"/);
         if (m) {
             console.log(`YouTube scrape OK: ${channel} -> ${m[1]}`);
             return m[1];
         }
-        console.warn(`YouTube scrape başarısız: ${channel} (canonical yok — IP'ye bot/consent sayfası veriliyor olabilir)`);
+        console.warn(`YouTube scrape başarısız: ${channel} (canonical yok)`);
         return null;
     } catch (e: any) {
-        console.warn(`YouTube scrape hata: ${channel} — ${e?.name || e}`);
+        console.warn(`YouTube scrape hata: ${channel} — ${e?.message || e}`);
         return null;
     }
 };
