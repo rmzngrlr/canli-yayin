@@ -26,8 +26,10 @@ const CACHE_TTL_MS = 6 * 60 * 60 * 1000;  // 6 saat: başarılı id (quota koru)
 const NEG_TTL_MS = 30 * 1000;             // 30 sn: başarısızlık (retry API'yi bombalamasın)
 const MAX_CONCURRENT = 1;                 // tam sıralı çözümleme (agresif 429'a karşı)
 const API_MIN_INTERVAL = 700;             // art arda API çağrıları arası min. gecikme (ms)
+const RESOLVE_MIN_INTERVAL = 1500;        // art arda çözümleme (scrape dahil) arası min. gecikme
 
 let lastApiCall = 0;
+let lastResolve = 0;
 
 const cache = new Map<string, { videoId: string | null; at: number }>();
 const inFlight = new Map<string, Promise<string | null>>();
@@ -146,7 +148,9 @@ const resolveViaScrape = async (channel: string): Promise<string | null> => {
             console.log(`YouTube scrape OK: ${channel} -> ${m[1]}`);
             return m[1];
         }
-        console.warn(`YouTube scrape başarısız: ${channel} (canonical yok)`);
+        // Teşhis: YouTube'un ne döndürdüğünü ayırt et (consent/bot mu, boş mu).
+        const consent = /consent|sorry\/index|before you continue|CONSENT/i.test(stdout);
+        console.warn(`YouTube scrape başarısız: ${channel} — ${stdout.length}b consent=${consent}`);
         return null;
     } catch (e: any) {
         console.warn(`YouTube scrape hata: ${channel} — ${e?.message || e}`);
@@ -162,6 +166,12 @@ const resolveDeduped = (channel: string): Promise<string | null> => {
     const p = (async () => {
         await acquire();
         try {
+            // Art arda çözümlemeler arası gecikme: YouTube kısa sürede aynı IP'den
+            // gelen istek patlamasına consent/bot sayfası veriyor (tek isteğe normal).
+            const gap = lastResolve + RESOLVE_MIN_INTERVAL - Date.now();
+            if (gap > 0) await sleep(gap);
+            lastResolve = Date.now();
+
             // Önce QUOTA-FREE scrape (datacenter'da da canonical doğru id veriyor);
             // olmazsa (bot/consent sayfası vb.) güvenilir API'ye düş.
             let videoId = await resolveViaScrape(channel);
