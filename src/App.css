@@ -1358,12 +1358,11 @@ body, html, #root {
   gap: 0;
   overflow-x: auto;
   overflow-y: hidden;
+  /* Kaydırma çubuğunu gizle: layout ayak izi bırakmasın ki alt şerit üst blokla
+     "sıfıra sıfır" bitişik kalsın. İçerik hâlâ yatay kaydırılabilir (trackpad /
+     shift+tekerlek / dokunma) — sadece görünür çubuk kalkar. */
+  scrollbar-width: none;        /* Firefox */
 }
-
 .focus2row-bottom::-webkit-scrollbar {
-  height: 6px;
-}
-.focus2row-bottom::-webkit-scrollbar-thumb {
-  background: rgba(128, 128, 128, 0.5);
-  border-radius: 3px;
+  display: none;                /* WebKit (Chrome/Safari) */
 }
