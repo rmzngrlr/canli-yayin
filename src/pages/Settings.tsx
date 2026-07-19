@@ -7,7 +7,7 @@ import PresetChannels from '../components/PresetChannels';
 
 const API_URL = '/api';
 
-type TabKey = 'password' | 'security' | 'users' | 'presets';
+type TabKey = 'account' | 'users' | 'presets';
 
 const SECURITY_QUESTIONS = [
   'Annenizin kızlık soyadı nedir?',
@@ -19,8 +19,7 @@ const SECURITY_QUESTIONS = [
 const Settings: React.FC = () => {
   const { token, username, isAdmin, needsSetup, logout, markSetupComplete } = useAuth();
   const navigate = useNavigate();
-  // needsSetup ise doğrudan Güvenlik Sorusu sekmesiyle aç.
-  const [activeTab, setActiveTab] = useState<TabKey>(needsSetup ? 'security' : 'password');
+  const [activeTab, setActiveTab] = useState<TabKey>('account');
 
   // Tema (kaynak: document.documentElement.dataset.theme + localStorage 'theme')
   const [theme, setTheme] = useState(() =>
@@ -98,8 +97,7 @@ const Settings: React.FC = () => {
   };
 
   const TABS: Array<{ key: TabKey; label: string; icon: React.ElementType }> = [
-    { key: 'password', label: 'Şifre', icon: Lock },
-    { key: 'security', label: needsSetup ? 'Hesap Kurulumu' : 'Güvenlik Sorusu', icon: ShieldQuestion },
+    { key: 'account', label: 'Şifre & Güvenlik', icon: Lock },
     ...(isAdmin
       ? [
           { key: 'users' as TabKey, label: 'Kullanıcılar', icon: Users },
@@ -162,7 +160,7 @@ const Settings: React.FC = () => {
 
           <div className="settings-tab-content">
             {/* Şifre Değiştir */}
-            {activeTab === 'password' && (
+            {activeTab === 'account' && (
               <div className="settings-section">
                 <h3>Şifre Değiştir</h3>
                 {pwError && <div className="auth-alert error"><AlertCircle size={18} /><span>{pwError}</span></div>}
@@ -190,7 +188,7 @@ const Settings: React.FC = () => {
             )}
 
             {/* Güvenlik Sorusu / İlk Kurulum */}
-            {activeTab === 'security' && (
+            {activeTab === 'account' && (
               <div className="settings-section">
                 <h3>{needsSetup ? 'Hesap Kurulumu' : 'Güvenlik Sorusu'}</h3>
                 {secError && <div className="auth-alert error"><AlertCircle size={18} /><span>{secError}</span></div>}

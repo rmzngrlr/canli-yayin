@@ -1432,6 +1432,12 @@ body, html, #root {
 .settings-tab-content .settings-section {
   margin-top: 0;
 }
+/* Aynı sekmede birden çok bölüm varsa (Şifre + Güvenlik) araya ayırıcı koy */
+.settings-tab-content .settings-section + .settings-section {
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border-color);
+}
 
 /* Dar ekran: sekmeler üstte yatay (kaydırılabilir) şerit olur */
 @media (max-width: 680px) {
