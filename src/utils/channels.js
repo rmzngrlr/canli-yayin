@@ -8,25 +8,30 @@
 //  - TRT Haber / TGRT: CDN CORS gönderir, doğrudan oynatılır.
 //  - NTV / Habertürk: daioncdn, YouTube gömme (embed) KAPALI olduğu için HLS'te
 //    kalır; playlist + segmentleri /api/stream-proxy üzerinden gider.
+// Not: Bu liste artık yalnızca YEDEK (fallback). Asıl kaynak backend'deki
+// preset_channels tablosu (GET /api/preset-channels) — admin oradan yönetir.
+// ControlPanel önce backend'den çeker; erişilemezse bu listeye düşer.
+// slug = URL/isimden bağımsız kalıcı anahtar (kullanıcı kaydını preset'e bağlar).
 export const PRESET_CHANNELS = [
-  { name: 'A Haber',      type: 'youtube', channelId: 'UCKQhfw-lzz0uKnE1fY1PsAA' },
-  { name: 'TRT Haber',    type: 'hls',     url: 'https://tv-trthaber.medya.trt.com.tr/master.m3u8' },
-  { name: 'CNN TÜRK',     type: 'youtube', channelId: 'UCV6zcRug6Hqp1UX_FdyUeBg' },
-  { name: 'Habertürk',    type: 'hls',     url: 'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b' },
-  { name: 'NTV',          type: 'hls',     url: 'https://dogus.daioncdn.net/ntv/ntv.m3u8?ce=3' },
-  { name: 'tv100',        type: 'youtube', channelId: 'UCndsdUW_oPLqpQJY9J8oIRg' },
-  { name: '24 TV',        type: 'youtube', channelId: 'UCN7VYCsI4Lx1-J4_BtjoWUA' },
-  { name: 'Halk TV',      type: 'hls',     url: 'https://halktv.daioncdn.net/halktv/halktv.m3u8?app=c86957d3-74a7-44da-9ad2-dc358c769609' },
-  { name: 'Sözcü TV',     type: 'youtube', channelId: 'UCOulx_rep5O4i9y6AyDqVvw' },
-  { name: 'TGRT Haber',   type: 'hls',     url: 'https://canli.tgrthaber.com/tgrt.m3u8' },
-  { name: 'Haber Global', type: 'youtube', channelId: 'UCtc-a9ZUIg0_5HpsPxEO7Qg' },
-  { name: 'Bengü Türk',   type: 'youtube', channelId: 'UChNgvcVZ_ggDdZ0zCcuuzFw' },
-  { name: 'tvnet',        type: 'youtube', channelId: 'UC8rh34IlJTN0lDZlTwzWzjg' },
+  { slug: 'a-haber',      name: 'A Haber',      type: 'youtube', channelId: 'UCKQhfw-lzz0uKnE1fY1PsAA' },
+  { slug: 'trt-haber',    name: 'TRT Haber',    type: 'hls',     url: 'https://tv-trthaber.medya.trt.com.tr/master.m3u8' },
+  { slug: 'cnn-turk',     name: 'CNN TÜRK',     type: 'youtube', channelId: 'UCV6zcRug6Hqp1UX_FdyUeBg' },
+  { slug: 'haberturk',    name: 'Habertürk',    type: 'hls',     url: 'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b' },
+  { slug: 'ntv',          name: 'NTV',          type: 'hls',     url: 'https://dogus.daioncdn.net/ntv/ntv.m3u8?ce=3' },
+  { slug: 'tv100',        name: 'tv100',        type: 'youtube', channelId: 'UCndsdUW_oPLqpQJY9J8oIRg' },
+  { slug: '24-tv',        name: '24 TV',        type: 'youtube', channelId: 'UCN7VYCsI4Lx1-J4_BtjoWUA' },
+  { slug: 'halk-tv',      name: 'Halk TV',      type: 'hls',     url: 'https://halktv.daioncdn.net/halktv/halktv.m3u8?app=c86957d3-74a7-44da-9ad2-dc358c769609' },
+  { slug: 'sozcu-tv',     name: 'Sözcü TV',     type: 'youtube', channelId: 'UCOulx_rep5O4i9y6AyDqVvw' },
+  { slug: 'tgrt-haber',   name: 'TGRT Haber',   type: 'hls',     url: 'https://canli.tgrthaber.com/tgrt.m3u8' },
+  { slug: 'haber-global', name: 'Haber Global', type: 'youtube', channelId: 'UCtc-a9ZUIg0_5HpsPxEO7Qg' },
+  { slug: 'bengu-turk',   name: 'Bengü Türk',   type: 'youtube', channelId: 'UChNgvcVZ_ggDdZ0zCcuuzFw' },
+  { slug: 'tvnet',        name: 'tvnet',        type: 'youtube', channelId: 'UC8rh34IlJTN0lDZlTwzWzjg' },
 ];
 
-// Preset'i uygulamanın sakladığı yayın nesnesine dönüştürür ({id, name, type, url}).
+// Preset'i uygulamanın sakladığı yayın nesnesine dönüştürür ({id, name, type, url, slug}).
 // YouTube kanalları için url = .../channel/<id>/live (oynatıcı bunu çözer).
 // HLS için id, parseStreamUrl ile aynı üretilir: btoa(url).slice(0, 16).
+// slug varsa kayda yazılır → admin linki değiştirince kullanıcı kaydı güvenle bulunur.
 export const resolveChannel = (ch) => {
   if (ch.type === 'youtube') {
     return {
@@ -34,6 +39,7 @@ export const resolveChannel = (ch) => {
       name: ch.name,
       type: 'youtube',
       url: `https://www.youtube.com/channel/${ch.channelId}/live`,
+      ...(ch.slug ? { slug: ch.slug } : {}),
     };
   }
   return {
@@ -41,5 +47,6 @@ export const resolveChannel = (ch) => {
     name: ch.name,
     type: 'hls',
     url: ch.url,
+    ...(ch.slug ? { slug: ch.slug } : {}),
   };
 };

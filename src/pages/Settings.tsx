@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Settings as SettingsIcon, LogOut, ArrowLeft, Lock, Save, AlertCircle, CheckCircle, Sun, Moon, ShieldQuestion } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import UserManagement from '../components/UserManagement';
+import PresetChannels from '../components/PresetChannels';
 
 const API_URL = '/api';
 
@@ -188,6 +189,9 @@ const Settings: React.FC = () => {
 
         {/* Admin: Kullanıcı Yönetimi */}
         {isAdmin && <UserManagement token={token} currentUsername={username} />}
+
+        {/* Admin: Hazır Kanallar */}
+        {isAdmin && <PresetChannels token={token} />}
       </div>
     </div>
   );

@@ -1,10 +1,12 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Maximize, Minimize, Settings, Tv, Check, ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { parseStreamUrl } from '../utils/stream';
 import { PRESET_CHANNELS, resolveChannel } from '../utils/channels';
+import { useAuth } from '../context/AuthContext';
 
 const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, onClose }) => {
+  const { token } = useAuth();
   const [inputUrl, setInputUrl] = useState('');
   const [inputName, setInputName] = useState('');
   const [editingId, setEditingId] = useState(null);
@@ -12,6 +14,22 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isPresetsOpen, setIsPresetsOpen] = useState(false);
+  // Hazır kanallar asıl kaynağı backend (admin yönetir); erişilemezse yerel yedek.
+  const [presets, setPresets] = useState(PRESET_CHANNELS);
+
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    fetch('/api/preset-channels', { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        // Sunucu kaynağı asıldır: başarılı yanıtta (boş dizi dahil) onu kullan.
+        // Yalnız fetch hatası/erişilemezlik durumunda yerel PRESET_CHANNELS yedeği kalır.
+        if (!cancelled && d && Array.isArray(d.presets)) setPresets(d.presets);
+      })
+      .catch(() => { /* yerel PRESET_CHANNELS yedeğinde kal */ });
+    return () => { cancelled = true; };
+  }, [token]);
 
   // Toggle Fullscreen
   const toggleFullscreen = () => {
@@ -94,14 +112,14 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
   };
 
   // Hazır kanalları tek tıkla ekleme.
-  // Eşleşmeyi id'ye ek olarak isim ve (YouTube için) kanal id'siyle de yaparız;
-  // böylece kanal eski bir seed'den ya da farklı bir id ile eklenmiş olsa bile
-  // chip doğru şekilde "ekli" (yeşil) görünür.
+  // Eşleşme: kalıcı slug → çözülen id → (YouTube) url içindeki kanal id'si.
+  // (İsim eşleşmesi KULLANILMAZ: isim serbest metin olduğundan, kullanıcının
+  // aynı adı verdiği alakasız bir yayın chip'i yanlışlıkla "ekli" gösterirdi.)
   const isPresetAdded = (ch) => {
     const resolved = resolveChannel(ch);
     return streams.some((s) =>
+      (ch.slug && s.slug === ch.slug) ||
       s.id === resolved.id ||
-      s.name === ch.name ||
       (ch.channelId && typeof s.url === 'string' && s.url.includes(ch.channelId))
     );
   };
@@ -109,7 +127,7 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
   const addPreset = (ch) => {
     if (isPresetAdded(ch)) return;
     const s = resolveChannel(ch);
-    onAdd(s.id, s.name, s.url, s.type);
+    onAdd(s.id, s.name, s.url, s.type, s.slug);
   };
 
   // Tümünü ekle: state güncellemeleri toplu olduğu için tek tek onAdd çağırmak
@@ -118,7 +136,7 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
   const addAllPresets = () => {
     const existingIds = new Set(streams.map((s) => s.id));
     const newOnes = [];
-    for (const ch of PRESET_CHANNELS) {
+    for (const ch of presets) {
       if (isPresetAdded(ch)) continue;
       const s = resolveChannel(ch);
       if (existingIds.has(s.id)) continue;
@@ -128,7 +146,7 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
     if (newOnes.length) onReorder([...streams, ...newOnes]);
   };
 
-  const remainingPresetCount = PRESET_CHANNELS.filter((ch) => !isPresetAdded(ch)).length;
+  const remainingPresetCount = presets.filter((ch) => !isPresetAdded(ch)).length;
 
   // DnD Handlers
   const handleSort = () => {
@@ -219,11 +237,11 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
         {isPresetsOpen && (
           <div className="preset-body">
             <div className="preset-grid">
-              {PRESET_CHANNELS.map((ch) => {
+              {presets.map((ch) => {
                 const added = isPresetAdded(ch);
                 return (
                   <button
-                    key={ch.name}
+                    key={ch.slug || ch.name}
                     type="button"
                     className={`preset-chip ${added ? 'added' : ''}`}
                     onClick={() => addPreset(ch)}

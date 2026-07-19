@@ -1366,3 +1366,20 @@ body, html, #root {
 .focus2row-bottom::-webkit-scrollbar {
   display: none;                /* WebKit (Chrome/Safari) */
 }
+
+/* --- Admin: Hazır Kanallar yönetimi (UserManagement desenini kullanır) --- */
+.preset-edit-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.preset-edit-row .text-input {
+  width: 100%;
+}
+.preset-mgmt .preset-hint {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: -4px 0 4px;
+  line-height: 1.4;
+}

@@ -5,6 +5,7 @@ import authRoutes from './routes/auth';
 import proxyRoutes from './routes/proxy';
 import segmentProxyRoutes from './routes/segmentProxy';
 import youtubeRoutes from './routes/youtube';
+import presetChannelRoutes from './routes/presetChannels';
 
 dotenv.config();
 
@@ -18,6 +19,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/stream-proxy', proxyRoutes);
 app.use('/api/segment-proxy', segmentProxyRoutes);
 app.use('/api/youtube-live', youtubeRoutes);
+app.use('/api/preset-channels', presetChannelRoutes);
 
 app.get('/api/health', (req, res) => {
     res.json({ status: 'ok' });

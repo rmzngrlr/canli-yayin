@@ -55,5 +55,46 @@ export const getDb = async () => {
         )
     `);
 
+    // Hazır (preset) kanallar: admin Ayarlar'dan yönetir. ControlPanel'deki "Hazır
+    // Kanallar" butonları ve link değişikliğini kullanıcı kayıtlarına yayma
+    // (propagation) bu tablodan beslenir. slug = URL/isimden bağımsız kalıcı anahtar.
+    await dbInstance.execute(`
+        CREATE TABLE IF NOT EXISTS preset_channels (
+            slug VARCHAR(64) PRIMARY KEY,
+            name VARCHAR(255) NOT NULL,
+            type VARCHAR(16) NOT NULL,
+            url TEXT,
+            channel_id VARCHAR(64),
+            sort_order INT NOT NULL DEFAULT 0
+        )
+    `);
+
+    // Tablo boşsa mevcut 13 varsayılan kanalı tohumla (idempotent — yalnız ilk kez).
+    const [pcCount]: any = await dbInstance.execute('SELECT COUNT(*) AS n FROM preset_channels');
+    if (Number(pcCount[0].n) === 0) {
+        const defaults: Array<[string, string, string, string | null, string | null]> = [
+            ['a-haber',      'A Haber',      'youtube', null, 'UCKQhfw-lzz0uKnE1fY1PsAA'],
+            ['trt-haber',    'TRT Haber',    'hls',     'https://tv-trthaber.medya.trt.com.tr/master.m3u8', null],
+            ['cnn-turk',     'CNN TÜRK',     'youtube', null, 'UCV6zcRug6Hqp1UX_FdyUeBg'],
+            ['haberturk',    'Habertürk',    'hls',     'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b', null],
+            ['ntv',          'NTV',          'hls',     'https://dogus.daioncdn.net/ntv/ntv.m3u8?ce=3', null],
+            ['tv100',        'tv100',        'youtube', null, 'UCndsdUW_oPLqpQJY9J8oIRg'],
+            ['24-tv',        '24 TV',        'youtube', null, 'UCN7VYCsI4Lx1-J4_BtjoWUA'],
+            ['halk-tv',      'Halk TV',      'hls',     'https://halktv.daioncdn.net/halktv/halktv.m3u8?app=c86957d3-74a7-44da-9ad2-dc358c769609', null],
+            ['sozcu-tv',     'Sözcü TV',     'youtube', null, 'UCOulx_rep5O4i9y6AyDqVvw'],
+            ['tgrt-haber',   'TGRT Haber',   'hls',     'https://canli.tgrthaber.com/tgrt.m3u8', null],
+            ['haber-global', 'Haber Global', 'youtube', null, 'UCtc-a9ZUIg0_5HpsPxEO7Qg'],
+            ['bengu-turk',   'Bengü Türk',   'youtube', null, 'UChNgvcVZ_ggDdZ0zCcuuzFw'],
+            ['tvnet',        'tvnet',        'youtube', null, 'UC8rh34IlJTN0lDZlTwzWzjg'],
+        ];
+        let order = 0;
+        for (const [slug, name, type, url, channelId] of defaults) {
+            await dbInstance.execute(
+                'INSERT INTO preset_channels (slug, name, type, url, channel_id, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
+                [slug, name, type, url, channelId, order++]
+            );
+        }
+    }
+
     return dbInstance;
 };

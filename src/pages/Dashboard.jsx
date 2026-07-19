@@ -91,14 +91,16 @@ function Dashboard() {
   }, [token]);
 
   // Ekleme (güncel listeyi streamsRef'ten okur — stale closure/boş liste yarışını önler)
-  const addStream = (id, name, url, type = 'youtube') => {
+  // slug (varsa) hazır kanaldan gelir → admin linki değiştirince kayıt bulunur.
+  const addStream = (id, name, url, type = 'youtube', slug) => {
     const current = streamsRef.current;
     if (!current.find(s => s.id === id)) {
       const newStreams = [...current, {
         id,
         name: name || `Kanal ${current.length + 1}`,
         type,
-        url: url || `https://www.youtube.com/watch?v=${id}`
+        url: url || `https://www.youtube.com/watch?v=${id}`,
+        ...(slug ? { slug } : {})
       }];
       saveStreamsToDB(newStreams);
     }
