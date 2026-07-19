@@ -97,7 +97,7 @@ const Settings: React.FC = () => {
   };
 
   const TABS: Array<{ key: TabKey; label: string; icon: React.ElementType }> = [
-    { key: 'account', label: 'Şifre & Güvenlik', icon: Lock },
+    { key: 'account', label: 'Güvenlik', icon: Lock },
     ...(isAdmin
       ? [
           { key: 'users' as TabKey, label: 'Kullanıcılar', icon: Users },
