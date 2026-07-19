@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { Menu, X, ChevronsRight } from 'lucide-react';
 import StreamPlayer from '../components/StreamPlayer';
 import ControlPanel from '../components/ControlPanel';
 import { useAuth } from '../context/AuthContext';
@@ -422,6 +422,13 @@ function Dashboard() {
                 </div>
               ))}
             </div>
+            {/* Alt şerit 4 sütundan (8 kutu) taşıyorsa: kaydırılabildiğini gösteren
+                ince ipucu (kaydırma çubuğunu gizlediğimiz için). */}
+            {focus2BottomStreams.length > 8 && (
+              <div className="focus2row-scroll-hint" aria-hidden="true">
+                <ChevronsRight size={26} />
+              </div>
+            )}
           </div>
         ) : streams.length > 0 && (
           <div className={`auto-grid-container ${isMobilePortrait ? 'mobile-portrait-mode' : ''} ${isDesktopPortraitUnfocused ? 'desktop-portrait-unfocused-mode' : ''}`} style={gridStyle}>

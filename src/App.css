@@ -1404,6 +1404,28 @@ body, html, #root {
   max-height: 100%;
   gap: 0;
   background-color: var(--bg-color);
+  position: relative;   /* kaydırma ipucu için */
+}
+
+/* Alt şerit taşıyorsa: sağ kenarda solma + ok → "daha çok var, sağa kaydır". */
+.focus2row-scroll-hint {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 50%;                 /* alt şeridin üzerine */
+  width: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 6px;
+  pointer-events: none;
+  color: #fff;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.55) 100%);
+  animation: f2rHintPulse 1.6s ease-in-out infinite;
+}
+@keyframes f2rHintPulse {
+  0%, 100% { opacity: 0.55; transform: translateX(0); }
+  50%      { opacity: 1;    transform: translateX(4px); }
 }
 
 /* Üst: 4 sütun x 2 satır. Büyük kutu 2x2 (sol), sağdaki 4 küçük dense akar. */
