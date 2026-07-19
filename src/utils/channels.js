@@ -26,6 +26,10 @@ export const PRESET_CHANNELS = [
   { slug: 'haber-global', name: 'Haber Global', type: 'youtube', channelId: 'UCtc-a9ZUIg0_5HpsPxEO7Qg' },
   { slug: 'bengu-turk',   name: 'Bengü Türk',   type: 'youtube', channelId: 'UChNgvcVZ_ggDdZ0zCcuuzFw' },
   { slug: 'tvnet',        name: 'tvnet',        type: 'youtube', channelId: 'UC8rh34IlJTN0lDZlTwzWzjg' },
+  { slug: 'trt-1',        name: 'TRT 1',        type: 'hls',     url: 'https://tv-trt1.medya.trt.com.tr/master.m3u8' },
+  { slug: 'trt-spor',     name: 'TRT Spor',     type: 'hls',     url: 'https://tv-trtspor1.medya.trt.com.tr/master.m3u8' },
+  { slug: 'a-spor',       name: 'A Spor',       type: 'youtube', channelId: 'UCJElRTCNEmLemgirqvsW63Q' },
+  { slug: 'a-para',       name: 'A Para',       type: 'youtube', channelId: 'UCzrGg6iyRDuUSnO0cQ5oLcA' },
 ];
 
 // Preset'i uygulamanın sakladığı yayın nesnesine dönüştürür ({id, name, type, url, slug}).
