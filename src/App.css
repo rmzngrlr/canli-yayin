@@ -1028,6 +1028,13 @@ body, html, #root {
   flex-direction: column;
   gap: 8px;
 }
+/* Ayarlar sekmelerinde liste geniş ekranda çok sütuna yayılır (sağ boşluğu doldurur) */
+.settings-tab-content .user-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 10px;
+  align-content: start;
+}
 
 .user-row {
   border: 1px solid var(--border-color);
@@ -1072,6 +1079,30 @@ body, html, #root {
 .user-row-actions {
   display: flex;
   gap: 6px;
+}
+/* Sıralama/düzenle butonları görünür renk; silme kırmızı (koyu+açık tema). */
+.user-row-actions .action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 7px;
+  color: var(--text-secondary);
+  transition: color 0.15s, background 0.15s;
+}
+.user-row-actions .action-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--btn-hover);
+}
+.user-row-actions .action-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.user-row-actions .action-btn.remove-btn {
+  color: var(--danger-color);
+}
+.user-row-actions .action-btn.remove-btn:hover:not(:disabled) {
+  background: rgba(244, 33, 46, 0.14);
 }
 
 .user-reset-row {
