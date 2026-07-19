@@ -1383,3 +1383,76 @@ body, html, #root {
   margin: -4px 0 4px;
   line-height: 1.4;
 }
+
+/* --- Ayarlar: sol dikey sekmeler --- */
+.settings-body {
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+  margin-top: 14px;
+}
+.settings-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 0 0 200px;
+  border-right: 1px solid var(--border-color);
+  padding-right: 14px;
+}
+.settings-tab {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 13px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 0.94rem;
+  font-family: inherit;
+  text-align: left;
+  transition: background 0.15s, color 0.15s;
+}
+.settings-tab svg { flex-shrink: 0; }
+.settings-tab:hover {
+  background: var(--btn-hover);
+  color: var(--text-primary);
+}
+.settings-tab.active {
+  background: var(--accent-glow);
+  color: var(--accent-color);
+  font-weight: 600;
+}
+.settings-tab-content {
+  flex: 1;
+  min-width: 0;
+}
+.settings-tab-content .settings-section {
+  margin-top: 0;
+}
+
+/* Dar ekran: sekmeler üstte yatay (kaydırılabilir) şerit olur */
+@media (max-width: 680px) {
+  .settings-body {
+    flex-direction: column;
+    gap: 14px;
+  }
+  .settings-tabs {
+    flex-direction: row;
+    flex: none;
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--border-color);
+    padding-right: 0;
+    padding-bottom: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .settings-tabs::-webkit-scrollbar { display: none; }
+  .settings-tab {
+    width: auto;
+    white-space: nowrap;
+  }
+}

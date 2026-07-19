@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Settings as SettingsIcon, LogOut, ArrowLeft, Lock, Save, AlertCircle, CheckCircle, Sun, Moon, ShieldQuestion } from 'lucide-react';
+import { Settings as SettingsIcon, LogOut, ArrowLeft, Lock, Save, AlertCircle, CheckCircle, Sun, Moon, ShieldQuestion, Users, Tv } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import UserManagement from '../components/UserManagement';
 import PresetChannels from '../components/PresetChannels';
 
 const API_URL = '/api';
+
+type TabKey = 'password' | 'security' | 'users' | 'presets';
 
 const SECURITY_QUESTIONS = [
   'Annenizin kızlık soyadı nedir?',
@@ -17,6 +19,8 @@ const SECURITY_QUESTIONS = [
 const Settings: React.FC = () => {
   const { token, username, isAdmin, needsSetup, logout, markSetupComplete } = useAuth();
   const navigate = useNavigate();
+  // needsSetup ise doğrudan Güvenlik Sorusu sekmesiyle aç.
+  const [activeTab, setActiveTab] = useState<TabKey>(needsSetup ? 'security' : 'password');
 
   // Tema (kaynak: document.documentElement.dataset.theme + localStorage 'theme')
   const [theme, setTheme] = useState(() =>
@@ -93,6 +97,17 @@ const Settings: React.FC = () => {
     }
   };
 
+  const TABS: Array<{ key: TabKey; label: string; icon: React.ElementType }> = [
+    { key: 'password', label: 'Şifre', icon: Lock },
+    { key: 'security', label: needsSetup ? 'Hesap Kurulumu' : 'Güvenlik Sorusu', icon: ShieldQuestion },
+    ...(isAdmin
+      ? [
+          { key: 'users' as TabKey, label: 'Kullanıcılar', icon: Users },
+          { key: 'presets' as TabKey, label: 'Hazır Kanallar', icon: Tv },
+        ]
+      : []),
+  ];
+
   return (
     <div className="settings-container">
       <div className="settings-header">
@@ -123,75 +138,100 @@ const Settings: React.FC = () => {
         {needsSetup && (
           <div className="auth-alert error">
             <AlertCircle size={18} />
-            <span>Hesabını güvene al: aşağıdan güvenlik sorunu (ve istersen yeni şifreni) belirle.</span>
+            <span>Hesabını güvene al: <strong>Güvenlik Sorusu</strong> sekmesinden güvenlik sorunu (ve istersen yeni şifreni) belirle.</span>
           </div>
         )}
 
-        {/* Şifre Değiştir */}
-        <div className="settings-section">
-          <h3>Şifre Değiştir</h3>
-          {pwError && <div className="auth-alert error"><AlertCircle size={18} /><span>{pwError}</span></div>}
-          {pwSuccess && <div className="auth-alert success"><CheckCircle size={18} /><span>{pwSuccess}</span></div>}
-          <form onSubmit={handleChangePassword} className="settings-form">
-            <div className="form-group">
-              <label>Mevcut Şifre</label>
-              <div className="input-with-icon">
-                <Lock size={18} />
-                <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required placeholder="Şu anki şifreniz" />
-              </div>
-            </div>
-            <div className="form-group">
-              <label>Yeni Şifre</label>
-              <div className="input-with-icon">
-                <Lock size={18} />
-                <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required placeholder="Yeni şifreniz" />
-              </div>
-            </div>
-            <button type="submit" disabled={pwLoading} className="save-btn">
-              <Save size={18} /> {pwLoading ? 'Kaydediliyor...' : 'Şifreyi Güncelle'}
-            </button>
-          </form>
-        </div>
+        <div className="settings-body">
+          <nav className="settings-tabs">
+            {TABS.map((t) => {
+              const Icon = t.icon;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  className={`settings-tab ${activeTab === t.key ? 'active' : ''}`}
+                  onClick={() => setActiveTab(t.key)}
+                >
+                  <Icon size={17} />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </nav>
 
-        {/* Güvenlik Sorusu / İlk Kurulum */}
-        <div className="settings-section">
-          <h3>{needsSetup ? 'Hesap Kurulumu' : 'Güvenlik Sorusu'}</h3>
-          {secError && <div className="auth-alert error"><AlertCircle size={18} /><span>{secError}</span></div>}
-          {secSuccess && <div className="auth-alert success"><CheckCircle size={18} /><span>{secSuccess}</span></div>}
-          <form onSubmit={handleSecurity} className="settings-form">
-            {needsSetup && (
-              <div className="form-group">
-                <label>Yeni Şifre (opsiyonel)</label>
-                <div className="input-with-icon">
-                  <Lock size={18} />
-                  <input type="password" value={setupPassword} onChange={(e) => setSetupPassword(e.target.value)} placeholder="Kendi şifreni belirle (boş bırakabilirsin)" />
-                </div>
+          <div className="settings-tab-content">
+            {/* Şifre Değiştir */}
+            {activeTab === 'password' && (
+              <div className="settings-section">
+                <h3>Şifre Değiştir</h3>
+                {pwError && <div className="auth-alert error"><AlertCircle size={18} /><span>{pwError}</span></div>}
+                {pwSuccess && <div className="auth-alert success"><CheckCircle size={18} /><span>{pwSuccess}</span></div>}
+                <form onSubmit={handleChangePassword} className="settings-form">
+                  <div className="form-group">
+                    <label>Mevcut Şifre</label>
+                    <div className="input-with-icon">
+                      <Lock size={18} />
+                      <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required placeholder="Şu anki şifreniz" />
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label>Yeni Şifre</label>
+                    <div className="input-with-icon">
+                      <Lock size={18} />
+                      <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required placeholder="Yeni şifreniz" />
+                    </div>
+                  </div>
+                  <button type="submit" disabled={pwLoading} className="save-btn">
+                    <Save size={18} /> {pwLoading ? 'Kaydediliyor...' : 'Şifreyi Güncelle'}
+                  </button>
+                </form>
               </div>
             )}
-            <div className="form-group">
-              <label>Güvenlik Sorusu</label>
-              <select className="select-input" value={secQuestion} onChange={(e) => setSecQuestion(e.target.value)}>
-                {SECURITY_QUESTIONS.map((q) => <option key={q} value={q}>{q}</option>)}
-              </select>
-            </div>
-            <div className="form-group">
-              <label>Cevap</label>
-              <div className="input-with-icon">
-                <ShieldQuestion size={18} />
-                <input type="text" value={secAnswer} onChange={(e) => setSecAnswer(e.target.value)} required placeholder="Cevabınız" />
+
+            {/* Güvenlik Sorusu / İlk Kurulum */}
+            {activeTab === 'security' && (
+              <div className="settings-section">
+                <h3>{needsSetup ? 'Hesap Kurulumu' : 'Güvenlik Sorusu'}</h3>
+                {secError && <div className="auth-alert error"><AlertCircle size={18} /><span>{secError}</span></div>}
+                {secSuccess && <div className="auth-alert success"><CheckCircle size={18} /><span>{secSuccess}</span></div>}
+                <form onSubmit={handleSecurity} className="settings-form">
+                  {needsSetup && (
+                    <div className="form-group">
+                      <label>Yeni Şifre (opsiyonel)</label>
+                      <div className="input-with-icon">
+                        <Lock size={18} />
+                        <input type="password" value={setupPassword} onChange={(e) => setSetupPassword(e.target.value)} placeholder="Kendi şifreni belirle (boş bırakabilirsin)" />
+                      </div>
+                    </div>
+                  )}
+                  <div className="form-group">
+                    <label>Güvenlik Sorusu</label>
+                    <select className="select-input" value={secQuestion} onChange={(e) => setSecQuestion(e.target.value)}>
+                      {SECURITY_QUESTIONS.map((q) => <option key={q} value={q}>{q}</option>)}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label>Cevap</label>
+                    <div className="input-with-icon">
+                      <ShieldQuestion size={18} />
+                      <input type="text" value={secAnswer} onChange={(e) => setSecAnswer(e.target.value)} required placeholder="Cevabınız" />
+                    </div>
+                  </div>
+                  <button type="submit" disabled={secLoading} className="save-btn">
+                    <Save size={18} /> {secLoading ? 'Kaydediliyor...' : (needsSetup ? 'Kurulumu Tamamla' : 'Güvenlik Sorusunu Kaydet')}
+                  </button>
+                </form>
               </div>
-            </div>
-            <button type="submit" disabled={secLoading} className="save-btn">
-              <Save size={18} /> {secLoading ? 'Kaydediliyor...' : (needsSetup ? 'Kurulumu Tamamla' : 'Güvenlik Sorusunu Kaydet')}
-            </button>
-          </form>
+            )}
+
+            {/* Admin: Kullanıcı Yönetimi */}
+            {activeTab === 'users' && isAdmin && <UserManagement token={token} currentUsername={username} />}
+
+            {/* Admin: Hazır Kanallar */}
+            {activeTab === 'presets' && isAdmin && <PresetChannels token={token} />}
+          </div>
         </div>
-
-        {/* Admin: Kullanıcı Yönetimi */}
-        {isAdmin && <UserManagement token={token} currentUsername={username} />}
-
-        {/* Admin: Hazır Kanallar */}
-        {isAdmin && <PresetChannels token={token} />}
       </div>
     </div>
   );
