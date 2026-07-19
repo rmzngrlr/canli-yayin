@@ -12,6 +12,9 @@ const router = Router();
 const hlsId = (url: string): string => Buffer.from(url, 'latin1').toString('base64').slice(0, 16);
 
 const YT_RE = /(UC[\w-]{22})/;
+// watch?v=, /live/<id>, /embed/<id>, /shorts/<id>, youtu.be/<id> → 11 karakter video id
+const VIDEO_ID_RE = /(?:[?&]v=|\/live\/|\/embed\/|\/shorts\/|youtu\.be\/)([\w-]{11})/;
+const API_KEY = process.env.YOUTUBE_API_KEY;
 
 const slugify = (name: string): string =>
     name.toLowerCase().trim()
@@ -23,6 +26,67 @@ const slugify = (name: string): string =>
 // parite için HLS linkleri ASCII olmalı (aksi halde tarayıcı btoa'sı çöker, backend
 // latin1 farklı id üretir). Gerçek m3u8 URL'leri zaten ASCII'dir.
 const isAscii = (s: string): boolean => /^[\x00-\x7F]*$/.test(s);
+
+// --- Video → sahip kanal (UC...) çözümü ---
+// Panel kanal-id tabanlı olduğundan (canlı video id'si rotasyonundan etkilenmesin),
+// yapıştırılan bir video/canlı linkini sahibi kanala çeviririz. Üç yedekli:
+// (1) InnerTube next — quota-free, consent-free, browse ile aynı çalışan JSON API,
+// (2) Data API videos — YOUTUBE_API_KEY varsa (1 quota; ekleme anı, nadir),
+// (3) oEmbed — keysiz; author_url'de UC geçerse.
+async function channelIdViaInnertube(videoId: string): Promise<string | null> {
+    try {
+        const r = await fetch('https://www.youtube.com/youtubei/v1/next?prettyPrint=false', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: '2.20240101.00.00' } }, videoId }),
+            signal: AbortSignal.timeout(10000),
+        });
+        if (!r.ok) return null;
+        const text = await r.text();
+        // Yanıtta önce birincil video sahibi gelir; ilk UC eşleşmesi kanal sahibidir.
+        const m = text.match(/"(?:channelId|browseId)":"(UC[\w-]{22})"/);
+        return m ? m[1] : null;
+    } catch { return null; }
+}
+
+async function channelIdViaApi(videoId: string): Promise<string | null> {
+    if (!API_KEY) return null;
+    try {
+        const r = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${videoId}&key=${API_KEY}`);
+        if (!r.ok) return null;
+        const data: any = await r.json();
+        const ch = data?.items?.[0]?.snippet?.channelId;
+        return typeof ch === 'string' && /^UC[\w-]{22}$/.test(ch) ? ch : null;
+    } catch { return null; }
+}
+
+async function channelIdViaOembed(videoId: string): Promise<string | null> {
+    try {
+        const r = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`, {
+            signal: AbortSignal.timeout(8000),
+        });
+        if (!r.ok) return null;
+        const data: any = await r.json();
+        const m = typeof data?.author_url === 'string' ? data.author_url.match(YT_RE) : null;
+        return m ? m[1] : null;
+    } catch { return null; }
+}
+
+// Yapıştırılan YouTube linkini kanal id'sine (UC...) çevir.
+// Kanal linki / .../channel/UC.../live / ham UC id → doğrudan.
+// video/watch/live/embed/shorts/youtu.be linki → sahibi kanala çözülür.
+async function resolveYtChannelId(link: string): Promise<string | null> {
+    const s = String(link).trim();
+    const uc = s.match(YT_RE);
+    if (uc) return uc[1];
+    const vm = s.match(VIDEO_ID_RE);
+    const videoId = vm ? vm[1] : (/^[\w-]{11}$/.test(s) ? s : null);
+    if (!videoId) return null;
+    // Data API kesin sahibi verir (varsa önce o); yoksa keysiz yedekler.
+    return (await channelIdViaApi(videoId))
+        || (await channelIdViaInnertube(videoId))
+        || (await channelIdViaOembed(videoId));
+}
 
 // Bir preset'in linki/adı değişince, o preset'i ekli tüm kullanıcıların streams'inde
 // eşleşen yayının url/id/(gerekiyorsa)ad'ını güncelle ve slug'ı damgala.
@@ -119,9 +183,9 @@ router.post('/', authenticate, requireAdmin, async (req: AuthRequest, res: Respo
         let url: string | null = null;
         let channelId: string | null = null;
         if (type === 'youtube') {
-            const m = String(link).match(YT_RE);
-            if (!m) { res.status(400).json({ error: 'Geçerli bir YouTube kanal linki/ID gerekli (UC...)' }); return; }
-            channelId = m[1];
+            const ch = await resolveYtChannelId(link);
+            if (!ch) { res.status(400).json({ error: 'YouTube linki çözümlenemedi. Kanal linki (.../channel/UC...), video veya canlı yayın linki yapıştırabilirsin.' }); return; }
+            channelId = ch;
         } else {
             url = String(link).trim();
             if (!/^https?:\/\//i.test(url)) { res.status(400).json({ error: 'Geçerli bir HLS (.m3u8) linki gerekli' }); return; }
@@ -187,9 +251,9 @@ router.put('/:slug', authenticate, requireAdmin, async (req: AuthRequest, res: R
 
         if (link) {
             if (cur.type === 'youtube') {
-                const m = String(link).match(YT_RE);
-                if (!m) { res.status(400).json({ error: 'Geçerli bir YouTube kanal linki/ID gerekli (UC...)' }); return; }
-                newChannelId = m[1];
+                const ch = await resolveYtChannelId(link);
+                if (!ch) { res.status(400).json({ error: 'YouTube linki çözümlenemedi. Kanal linki (.../channel/UC...), video veya canlı yayın linki yapıştırabilirsin.' }); return; }
+                newChannelId = ch;
             } else {
                 newUrl = String(link).trim();
                 if (!/^https?:\/\//i.test(newUrl)) { res.status(400).json({ error: 'Geçerli bir HLS (.m3u8) linki gerekli' }); return; }

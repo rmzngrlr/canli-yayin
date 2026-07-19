@@ -172,7 +172,7 @@ const PresetChannels: React.FC<Props> = ({ token }) => {
                   className="text-input"
                   value={editLink}
                   onChange={(e) => setEditLink(e.target.value)}
-                  placeholder={p.type === 'youtube' ? 'YouTube kanal ID (UC...) veya kanal linki' : 'HLS .m3u8 linki'}
+                  placeholder={p.type === 'youtube' ? 'Kanal linki, video/canlı linki veya UC... ID' : 'HLS .m3u8 linki'}
                 />
                 <button className="save-btn compact" onClick={() => saveEdit(p)}>
                   <Save size={15} /> Kaydet
@@ -197,13 +197,13 @@ const PresetChannels: React.FC<Props> = ({ token }) => {
           </select>
         </div>
         <div className="form-group">
-          <label>{newType === 'youtube' ? 'YouTube Kanal ID / Linki' : 'HLS .m3u8 Linki'}</label>
+          <label>{newType === 'youtube' ? 'YouTube Linki' : 'HLS .m3u8 Linki'}</label>
           <input
             className="text-input"
             value={newLink}
             onChange={(e) => setNewLink(e.target.value)}
             required
-            placeholder={newType === 'youtube' ? 'UC... veya youtube.com/channel/UC.../live' : 'https://.../stream.m3u8'}
+            placeholder={newType === 'youtube' ? 'Kanal, video veya canlı yayın linki (ya da UC... ID)' : 'https://.../stream.m3u8'}
           />
         </div>
         {newType === 'hls' && (
