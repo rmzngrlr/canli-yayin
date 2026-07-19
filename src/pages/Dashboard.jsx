@@ -110,6 +110,7 @@ function Dashboard() {
   const removeStream = (id) => {
     const newStreams = streamsRef.current.filter(s => s.id !== id);
     if (focusedStreamId === id) setFocusedStreamId(null);
+    if (audioStreamId === id) setAudioStreamId(null); // sesli yayın silinirse ses hayalet id'de takılmasın
     saveStreamsToDB(newStreams);
   };
 
@@ -131,6 +132,9 @@ function Dashboard() {
     if (focusedStreamId === oldId && newId && newId !== oldId) {
       setFocusedStreamId(newId);
     }
+    if (audioStreamId === oldId && newId && newId !== oldId) {
+      setAudioStreamId(newId); // ses odak yayınıysa, id değişince sesi de yeni id'ye taşı
+    }
     saveStreamsToDB(newStreams);
   };
 
@@ -139,15 +143,20 @@ function Dashboard() {
     saveStreamsToDB(newOrder);
   };
 
-  const toggleFocus = (id) => {
-    setFocusedStreamId(prev => prev === id ? null : id);
-  };
-
   // Ses: aynı anda tek yayında ses. Yeni id'yi seçmek eskisini otomatik susturur
   // (her StreamPlayer isAudioOn'ı bu id ile karşılaştırır). null = hepsi sessiz.
   const [audioStreamId, setAudioStreamId] = useState(null);
   const toggleAudio = (id) => {
     setAudioStreamId(prev => prev === id ? null : id);
+  };
+
+  // Bir yayını büyütünce (odak) ses de ona gitsin. Küçültünce ses o (artık küçük)
+  // hücrede KALIR — audioStreamId'ye dokunmayız; sadece küçültmek tüm duvarı
+  // susturmaz. Kullanıcı hoparlör butonuyla sesi bağımsız değiştirebilir.
+  const toggleFocus = (id) => {
+    const willFocus = focusedStreamId !== id;
+    setFocusedStreamId(willFocus ? id : null);
+    if (willFocus) setAudioStreamId(id);
   };
 
   // Responsive Layout Logic
@@ -339,6 +348,7 @@ function Dashboard() {
                     onToggleFocus={() => toggleFocus(stream.id)}
                     isAudioOn={audioStreamId === stream.id}
                     onToggleAudio={() => toggleAudio(stream.id)}
+                    onRequestAudio={() => setAudioStreamId(stream.id)}
                   />
                 </div>
               </div>
@@ -358,6 +368,7 @@ function Dashboard() {
                       onToggleFocus={() => toggleFocus(stream.id)}
                     isAudioOn={audioStreamId === stream.id}
                     onToggleAudio={() => toggleAudio(stream.id)}
+                    onRequestAudio={() => setAudioStreamId(stream.id)}
                     />
                   </div>
                 </div>
@@ -423,6 +434,7 @@ function Dashboard() {
                       onToggleFocus={() => toggleFocus(stream.id)}
                       isAudioOn={audioStreamId === stream.id}
                       onToggleAudio={() => toggleAudio(stream.id)}
+                      onRequestAudio={() => setAudioStreamId(stream.id)}
                     />
                   </div>
                 </div>

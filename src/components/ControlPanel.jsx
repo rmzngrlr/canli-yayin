@@ -31,20 +31,30 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
     return () => { cancelled = true; };
   }, [token]);
 
-  // Toggle Fullscreen
+  // Uygulama (tüm sayfa) tam ekranı. Durumu OLAYA bağlı tut: Esc/F11 ile çıkınca
+  // ya da bir yayın kendi tam ekranını devralınca ikon senkronsuz kalmasın
+  // (eskiden state yalnız tıklama handler'ında güncelleniyordu → Esc'te bozuluyordu).
+  const getFsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+  useEffect(() => {
+    const sync = () => setIsFullscreen(getFsElement() === document.documentElement);
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    sync();
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      document.removeEventListener('webkitfullscreenchange', sync);
+    };
+  }, []);
+
   const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().then(() => {
-        setIsFullscreen(true);
-      }).catch(err => {
-        console.error(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
-      });
+    const el = document.documentElement;
+    if (getFsElement() === el) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) Promise.resolve(exit.call(document)).catch(() => {});
     } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen().then(() => {
-          setIsFullscreen(false);
-        });
-      }
+      // Bir yayın tam ekrandaysa bile buraya girer → uygulama tam ekranına geçer (swap).
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) Promise.resolve(req.call(el)).catch((err) => console.error(`Tam ekran hatası: ${err?.message}`));
     }
   };
 

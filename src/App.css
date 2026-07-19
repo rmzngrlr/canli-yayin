@@ -628,6 +628,25 @@ body, html, #root {
   border: none;
 }
 
+/* Tek yayın tarayıcı tam ekranı: kapsayıcı tüm ekranı kaplar; iframe/video
+   zaten inset:0 / %100 olduğundan doldurur. Video ızgarada object-fit:cover
+   (inline) ile kırpılıyor; tam ekranda contain ile kırpma olmasın (inline'ı
+   yenmek için !important). Overlay kontrolleri de görünür kalsın. */
+.stream-player-container:fullscreen,
+.stream-player-container:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  background: #000;
+}
+.stream-player-container:fullscreen video,
+.stream-player-container:-webkit-full-screen video {
+  object-fit: contain !important;
+}
+.stream-player-container:fullscreen .player-overlay,
+.stream-player-container:-webkit-full-screen .player-overlay {
+  opacity: 1;
+}
+
 /* YouTube tıklama kalkanı: iframe'in üzerinde şeffaf katman → oynatıcı arayüzü
    tıklamayla açılmaz, website (HLS) yayınları gibi pasif durur. */
 .yt-click-guard {

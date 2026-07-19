@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Maximize2, Minimize2, Volume2, VolumeX } from 'lucide-react';
+import { Maximize2, Minimize2, Volume2, VolumeX, Expand, Shrink } from 'lucide-react';
 import { getEmbedUrl } from '../utils/stream';
 import Hls from 'hls.js';
 
@@ -24,11 +24,18 @@ const getYoutubeChannelId = (url) => {
   return m ? m[1] : null;
 };
 
-const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio }) => {
+const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onRequestAudio }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [liveVideoId, setLiveVideoId] = useState(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const videoRef = useRef(null);
   const iframeRef = useRef(null);
+  const containerRef = useRef(null);
+
+  // Tam ekran bu tarayıcıda destekleniyor mu (iPhone'da <div> tam ekranı yok →
+  // buton gizlenir, ölü buton olmasın).
+  const canFullscreen = typeof document !== 'undefined' &&
+    (document.fullscreenEnabled || document.webkitFullscreenEnabled);
 
   const ytChannelId = streamType === 'youtube' ? getYoutubeChannelId(streamUrl) : null;
   // For channel-based youtube: use the resolved live id. Otherwise the stored id.
@@ -223,11 +230,48 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     return () => timers.forEach(clearTimeout);
   }, [youtubeVideoId, streamType]);
 
+  // Tam ekran durumunu olaya bağlı tut: Esc / F11 / başka hücre ya da uygulama
+  // tam ekranı devralınca ikon geri döner (tıklamaya değil, gerçek duruma bakar).
+  useEffect(() => {
+    const sync = () => {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      setIsFullscreen(fsEl === containerRef.current);
+    };
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    sync();
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      document.removeEventListener('webkitfullscreenchange', sync);
+    };
+  }, []);
+
+  // Bu yayını tarayıcı tam ekranı yap / çık. Kapsayıcıyı (overlay + tıklama
+  // kalkanı dahil) tam ekran yaparız; ham iframe/video değil — böylece tam
+  // ekranda çıkış/ses/odak butonları erişilebilir kalır.
+  const toggleBrowserFs = (e) => {
+    e.stopPropagation(); // odak/tıklama-kalkanına gitmesin
+    const el = containerRef.current;
+    if (!el) return;
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl === el) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+    } else {
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) {
+        Promise.resolve(req.call(el)).catch(() => {});
+        if (onRequestAudio) onRequestAudio(); // tam ekran → ses de bu yayına gitsin
+      }
+    }
+  };
+
   if (!streamKey) return null;
 
   return (
     <div
       className="stream-player-container"
+      ref={containerRef}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
@@ -238,7 +282,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
               ref={iframeRef}
               src={getEmbedUrl(youtubeVideoId)}
               title={`YouTube Stream ${youtubeVideoId}`}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
               allowFullScreen
             ></iframe>
             {/* Tıklama kalkanı: YouTube oynatıcı arayüzü tıklamayla açılmasın /
@@ -272,9 +316,10 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
         </div>
       )}
 
-      {/* Overlay Label + kontroller (hover'da görünür) */}
+      {/* Overlay Label + kontroller (hover'da görünür; tam ekranda hep görünür ki
+          çıkış/ses/odak butonlarına erişilebilsin — tam ekranda hover güvenilmez). */}
       <div
-        className={`player-overlay ${isHovered ? 'visible' : ''}`}
+        className={`player-overlay ${isHovered || isFullscreen ? 'visible' : ''}`}
         style={{
           position: 'absolute',
           top: 0,
@@ -285,7 +330,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          opacity: isHovered ? 1 : 0,
+          opacity: isHovered || isFullscreen ? 1 : 0,
           transition: 'opacity 0.2s',
           pointerEvents: 'none',
           zIndex: 3,
@@ -313,6 +358,16 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
               title={isFocused ? 'Küçült' : 'Odakla'}
             >
               {isFocused ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+            </button>
+          )}
+
+          {canFullscreen && (
+            <button
+              onClick={toggleBrowserFs}
+              className={`player-icon-btn ${isFullscreen ? 'active' : ''}`}
+              title={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran'}
+            >
+              {isFullscreen ? <Shrink size={18} /> : <Expand size={18} />}
             </button>
           )}
         </div>
