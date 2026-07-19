@@ -264,13 +264,14 @@ function Dashboard() {
     width: (16 / 9) > screenRatio ? '100%' : 'auto',
     height: (16 / 9) > screenRatio ? 'auto' : '100%',
   };
-  const focusedStream = focusedStreamId ? streams.find((s) => s.id === focusedStreamId) : null;
   const unfocusedStreams = streams.filter((s) => s.id !== focusedStreamId);
-  const focus2TopStreams = unfocusedStreams.slice(0, 4);   // sağ 2x2 (sabit)
   const focus2BottomStreams = unfocusedStreams.slice(4);   // alt şerit (kaydırmalı)
-  // Alt şerit hep 2 satır; SÜTUN-öncelikli (column-major) dolar (CSS
-  // grid-auto-flow:column + grid-auto-columns:25%). Her sütun ardışık bir çift →
-  // görünen ilk 8 = listenin ilk 8 alt yayını; 4 sütunu aşan fazlası kaydırmalı.
+  // Odak modu (focus2row) hücre yerleşimi için her odaksız yayının liste-sırası
+  // (rütbe 0..). Rütbe 0-3 → sağ 2x2 (sabit); 4+ → alt yatay şerit. Bu rütbeyle
+  // her hücre grid'e CSS ile yerleştirilir → DOM sırası hep sabit kalır (büyütünce
+  // hücreler yerinden oynamaz, dolayısıyla hiçbir yayın yeniden yüklenmez).
+  const unfocusedIndex = new Map();
+  unfocusedStreams.forEach((s, i) => unfocusedIndex.set(s.id, i));
 
   return (
     <div className="app-container">
@@ -363,94 +364,55 @@ function Dashboard() {
               ))}
             </div>
           </>
-        ) : streams.length > 0 && isFocus2Row ? (
-          // Geniş ekran + çok yayın odak modu: üstte büyük 2x2 + sağ 2x2 (sabit),
-          // altta 2 satırlık yatay-kaydırmalı şerit (fazlalıklar sağa taşar).
-          <div className="focus2row-container" style={focus2Style}>
-            <div className="focus2row-top">
-              {focusedStream && (
-                <div className="video-cell focus2row-big">
-                  <div className="video-content">
-                    <StreamPlayer
-                      streamKey={focusedStream.id}
-                      streamType={focusedStream.type}
-                      streamUrl={focusedStream.url}
-                      label={focusedStream.name}
-                      isFocused={true}
-                      onToggleFocus={() => toggleFocus(focusedStream.id)}
-                      isAudioOn={audioStreamId === focusedStream.id}
-                      onToggleAudio={() => toggleAudio(focusedStream.id)}
-                    />
-                  </div>
-                </div>
-              )}
-              {focus2TopStreams.map((stream) => (
-                <div key={stream.id} className="video-cell">
-                  <div className="video-content">
-                    <StreamPlayer
-                      streamKey={stream.id}
-                      streamType={stream.type}
-                      streamUrl={stream.url}
-                      label={stream.name}
-                      isFocused={false}
-                      onToggleFocus={() => toggleFocus(stream.id)}
-                    isAudioOn={audioStreamId === stream.id}
-                    onToggleAudio={() => toggleAudio(stream.id)}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="focus2row-bottom">
-              {focus2BottomStreams.map((stream) => (
-                <div key={stream.id} className="video-cell">
-                  <div className="video-content">
-                    <StreamPlayer
-                      streamKey={stream.id}
-                      streamType={stream.type}
-                      streamUrl={stream.url}
-                      label={stream.name}
-                      isFocused={false}
-                      onToggleFocus={() => toggleFocus(stream.id)}
-                    isAudioOn={audioStreamId === stream.id}
-                    onToggleAudio={() => toggleAudio(stream.id)}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-            {/* Alt şerit 4 sütundan (8 kutu) taşıyorsa: kaydırılabildiğini gösteren
-                ince ipucu (kaydırma çubuğunu gizlediğimiz için). */}
-            {focus2BottomStreams.length > 8 && (
-              <div className="focus2row-scroll-hint" aria-hidden="true">
-                <ChevronsRight size={26} />
-              </div>
-            )}
-          </div>
         ) : streams.length > 0 && (
-          <div className={`auto-grid-container ${isMobilePortrait ? 'mobile-portrait-mode' : ''} ${isDesktopPortraitUnfocused ? 'desktop-portrait-unfocused-mode' : ''}`} style={gridStyle}>
+          <div
+            className={`auto-grid-container ${isFocus2Row ? 'focus2row-mode' : ''} ${isMobilePortrait ? 'mobile-portrait-mode' : ''} ${isDesktopPortraitUnfocused ? 'desktop-portrait-unfocused-mode' : ''}`}
+            style={isFocus2Row ? focus2Style : gridStyle}
+          >
             {streams.map((stream) => {
-              // Ignore user focus if we are in mobile portrait mode
+              // Mobil dikeyde kullanıcı odağı yok sayılır.
               const isFocused = !isMobilePortrait && stream.id === focusedStreamId;
 
-              let cellStyle = {
-                gridColumn: isFocused ? 'span 2' : 'auto',
-                gridRow: isFocused ? 'span 2' : 'auto',
-                order: isFocused ? -1 : 0
-              };
+              let cellClass = '';
+              let cellStyle;
 
-              if (isMobilePortrait) {
-                cellStyle = {
-                  order: 0 // In mobile portrait, maintain natural order
-                };
+              if (isFocus2Row) {
+                // Odak modu (>=14 yayın): TEK kapsayıcı. Büyük 2x2 + sağ 2x2 üst
+                // yarıda SABİT (position:sticky); kalanlar alt yarıda yatay-
+                // kaydırmalı. Yerleşim yalnız grid/CSS ile → hücreler DOM'da
+                // yerinden oynamaz, dolayısıyla büyütünce hiçbir yayın yeniden
+                // yüklenmez (auto-grid'in <14'te yaptığının aynısı, o düzene özel).
+                if (isFocused) {
+                  cellClass = 'f2-big';
+                  cellStyle = {}; // yerleşim .f2-big kuralında
+                } else {
+                  const r = unfocusedIndex.get(stream.id);
+                  if (r < 4) {
+                    // Sağ 2x2, sütun-öncelikli çiftler: r0,r1 → sütun 3 ; r2,r3 → sütun 4
+                    const col = r < 2 ? 3 : 4;
+                    cellClass = 'f2-fixed';
+                    cellStyle = { gridColumn: col, gridRow: (r % 2) + 1, left: col === 3 ? '50%' : '75%' };
+                  } else {
+                    // Alt şerit, sütun-öncelikli: her sütun ardışık bir çift; 4 sütunu aşan sağa kaydırılır
+                    const k = r - 4;
+                    cellClass = 'f2-scroll';
+                    cellStyle = { gridColumn: Math.floor(k / 2) + 1, gridRow: 3 + (k % 2) };
+                  }
+                }
+              } else {
+                // Standart auto-grid: odaklı kutu 2x2 span + order (DOM yeri sabit).
+                cellClass = isFocused ? 'focused' : '';
+                cellStyle = isMobilePortrait
+                  ? { order: 0 } // mobil dikeyde doğal sıra
+                  : {
+                      gridColumn: isFocused ? 'span 2' : 'auto',
+                      gridRow: isFocused ? 'span 2' : 'auto',
+                      order: isFocused ? -1 : 0,
+                    };
               }
 
               return (
-                <div
-                  key={stream.id}
-                  className={`video-cell ${isFocused ? 'focused' : ''}`}
-                  style={cellStyle}
-                >
+                <div key={stream.id} className={`video-cell ${cellClass}`} style={cellStyle}>
                   <div className="video-content">
                     <StreamPlayer
                       streamKey={stream.id}
@@ -459,13 +421,18 @@ function Dashboard() {
                       label={stream.name}
                       isFocused={isFocused}
                       onToggleFocus={() => toggleFocus(stream.id)}
-                    isAudioOn={audioStreamId === stream.id}
-                    onToggleAudio={() => toggleAudio(stream.id)}
+                      isAudioOn={audioStreamId === stream.id}
+                      onToggleAudio={() => toggleAudio(stream.id)}
                     />
                   </div>
                 </div>
               );
             })}
+            {isFocus2Row && focus2BottomStreams.length > 8 && (
+              <div className="focus2row-scroll-hint" aria-hidden="true">
+                <ChevronsRight size={26} />
+              </div>
+            )}
           </div>
         )}
       </main>
