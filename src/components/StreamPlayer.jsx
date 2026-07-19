@@ -209,6 +209,20 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     return () => clearTimeout(t);
   }, [isAudioOn, youtubeVideoId, streamType]);
 
+  // Bazı YouTube canlıları (özellikle çok sayıda iframe varken) autoplay param'ına
+  // rağmen "oynat" düğmesinde kalıyor. Oynatıcı hazır olur olmaz playVideo komutuyla
+  // zorla başlat (muted olduğundan tarayıcı otomatik oynatmaya izin verir). Birkaç
+  // artan gecikmeyle dener çünkü iframe/oynatıcının hazır olması zaman alabiliyor.
+  useEffect(() => {
+    if (streamType !== 'youtube' || !youtubeVideoId) return;
+    const play = () => {
+      const w = iframeRef.current && iframeRef.current.contentWindow;
+      if (w) w.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*');
+    };
+    const timers = [700, 1800, 3500, 6000].map((ms) => setTimeout(play, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [youtubeVideoId, streamType]);
+
   if (!streamKey) return null;
 
   return (
@@ -227,9 +241,16 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
             ></iframe>
-            {/* Tıklama kalkanı: YouTube oynatıcı arayüzü tıklamayla açılmasın;
-                website (HLS) yayınları gibi pasif dursun. */}
-            <div className="yt-click-guard" />
+            {/* Tıklama kalkanı: YouTube oynatıcı arayüzü tıklamayla açılmasın /
+                duraklamasın (website yayınları gibi pasif). Güvenlik ağı: tıklama
+                playVideo'yu tetikler → otomatik başlamayan hücre tek tıkla oynar. */}
+            <div
+              className="yt-click-guard"
+              onClick={() => {
+                const w = iframeRef.current && iframeRef.current.contentWindow;
+                if (w) w.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*');
+              }}
+            />
           </>
         ) : (
           <div className="stream-loading">Canlı yayın yükleniyor…</div>
