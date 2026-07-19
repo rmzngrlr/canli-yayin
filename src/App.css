@@ -423,9 +423,14 @@ body, html, #root {
 }
 
 .preset-add-all:disabled {
-  background-color: var(--btn-hover);
-  color: var(--text-secondary);
+  /* 'background' kısayolu (yalnız 'background-color' DEĞİL) — aksi halde temel
+     kuraldaki gradyan background-image'ı yerinde kalır ve "Tüm kanallar ekli"
+     yazısı gradyan üzerinde okunmaz olurdu. Düz mat zemin + net yazı. */
+  background: var(--btn-hover);
+  color: var(--text-primary);
+  opacity: 0.75;
   cursor: default;
+  box-shadow: none;
 }
 
 .stream-list {
