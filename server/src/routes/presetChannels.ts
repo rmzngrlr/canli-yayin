@@ -142,7 +142,9 @@ async function propagate(
             if (opts.type === 'youtube') {
                 return { ...s, type: 'youtube', slug: opts.slug, name, id: opts.newChannelId, url: `https://www.youtube.com/channel/${opts.newChannelId}/live` };
             }
-            return { ...s, type: 'hls', slug: opts.slug, name, id: hlsId(opts.newUrl as string), url: opts.newUrl };
+            // id = slug (benzersiz). btoa(url).slice(0,16) TRT kanallarında çakışıyor
+            // (hepsi 'https://tv-t...' → aynı id); slug bunu önler. Frontend ile tutarlı.
+            return { ...s, type: 'hls', slug: opts.slug, name, id: opts.slug, url: opts.newUrl };
         });
 
         if (changed) {

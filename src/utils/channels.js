@@ -47,7 +47,11 @@ export const resolveChannel = (ch) => {
     };
   }
   return {
-    id: btoa(ch.url).slice(0, 16),
+    // Preset HLS'te id = slug (benzersiz). btoa(url).slice(0,16) yalnız URL'nin ilk
+    // 12 baytını kodlar → 'https://tv-t...' ile başlayan TRT kanalları AYNI id'yi
+    // üretir (çakışma). slug bu çakışmayı bitirir. slug yoksa (elle yapıştırma) eski
+    // formüle düşer.
+    id: ch.slug || btoa(ch.url).slice(0, 16),
     name: ch.name,
     type: 'hls',
     url: ch.url,

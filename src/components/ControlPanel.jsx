@@ -119,8 +119,12 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
     const resolved = resolveChannel(ch);
     return streams.some((s) =>
       (ch.slug && s.slug === ch.slug) ||
-      s.id === resolved.id ||
-      (ch.channelId && typeof s.url === 'string' && s.url.includes(ch.channelId))
+      // HLS'te tam URL ile karşılaştır — id (btoa ilk 12 bayt) TRT kanallarında
+      // çakışıyor. YouTube'da id (kanal id) benzersiz, url'de de channelId geçer.
+      (resolved.type === 'hls'
+        ? (s.type === 'hls' && s.url === resolved.url)
+        : (s.id === resolved.id ||
+           (ch.channelId && typeof s.url === 'string' && s.url.includes(ch.channelId))))
     );
   };
 
