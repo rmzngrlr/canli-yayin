@@ -295,7 +295,9 @@ router.put('/:slug', authenticate, requireAdmin, async (req: AuthRequest, res: R
         }
 
         res.json({
-            message: propagated > 0 ? `Güncellendi — ${propagated} kullanıcının listesi de yenilendi` : 'Güncellendi',
+            message: !(linkChanged || nameChanged)
+                ? 'Değişiklik algılanmadı — çözülen link/isim öncekiyle aynı (ör. kanalın kendi canlı videosunu yapıştırmak boş işlemdir)'
+                : propagated > 0 ? `Güncellendi — ${propagated} kullanıcının listesi de yenilendi` : 'Güncellendi',
             propagated,
         });
     } catch (e) {

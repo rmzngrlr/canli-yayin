@@ -77,27 +77,81 @@ const release = () => {
 
 // --- Birincil: InnerTube (quota-free, consent-free, Node fetch) ---
 const IT_CTX = { client: { clientName: 'WEB', clientVersion: '2.20240101.00.00' } };
+// hl:en → izleyici rozetini "watching" (İngilizce) tutar; TR IP'de "izleyici" gelirse de tararız.
+const IT_CTX_EN = { client: { clientName: 'WEB', clientVersion: '2.20240101.00.00', hl: 'en', gl: 'US' } };
+// Kanalın "Canlı" (streams) sekmesi params'ı.
+const LIVE_TAB_PARAMS = 'EgdzdHJlYW1z8gYECgJ6AA%3D%3D';
 
+const browseText = async (channel: string, ctx: any, params?: string): Promise<string | null> => {
+    const body: any = { context: ctx, browseId: channel };
+    if (params) body.params = params;
+    const r = await fetch('https://www.youtube.com/youtubei/v1/browse?prettyPrint=false', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(12000),
+    });
+    if (!r.ok) { console.warn(`YouTube innertube HTTP ${r.status}: ${channel}`); return null; }
+    return r.text();
+};
+
+const parseCount = (s: string): number => {
+    const m = s.match(/([\d.,]+)\s*([KMB]?)/i);
+    if (!m) return 0;
+    const mult: any = { K: 1e3, M: 1e6, B: 1e9 };
+    return parseFloat(m[1].replace(/,/g, '')) * (mult[m[2].toUpperCase()] || 1);
+};
+
+// Live-tab yanıtından {videoId: izleyici} — yalnız GERÇEKTEN canlı olanlar
+// (izleyici sayacı = "N watching"/"N izleyici" bilgisi olan videolar).
+const liveViewerMap = (text: string): Map<string, number> => {
+    const ids: Array<{ id: string; pos: number }> = [];
+    const idRe = /"videoId":"([a-zA-Z0-9_-]{11})"/g;
+    let m: RegExpExecArray | null;
+    while ((m = idRe.exec(text))) ids.push({ id: m[1], pos: m.index });
+    const map = new Map<string, number>();
+    const wRe = /"content":"([\d.,]+[KMB]?)\s*(?:watching|izleyici)"/gi;
+    let w: RegExpExecArray | null;
+    while ((w = wRe.exec(text))) {
+        let vid: string | null = null;
+        for (const it of ids) { if (it.pos < w.index) vid = it.id; else break; }
+        if (vid && !map.has(vid)) map.set(vid, parseCount(w[1]));
+    }
+    return map;
+};
+
+// Kanalın canlı video id'sini çöz. Çoğu kanal canlıyı home'un en başına koyar; ama
+// tv100/Haber Global gibi bazıları koymaz → o zaman "ilk videoId" canlı OLMAYAN bir
+// videoya düşer. Çözüm: home'daki ilk video gerçekten canlıysa onu kullan (çalışan
+// kanallarda hiçbir değişiklik yok); değilse "Canlı" sekmesindeki en çok izlenen
+// gerçek canlı yayını seç. Tümü InnerTube (quota-free), 8 kanalda doğrulandı.
 const resolveViaInnertube = async (channel: string): Promise<string | null> => {
     try {
-        const r = await fetch('https://www.youtube.com/youtubei/v1/browse?prettyPrint=false', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ context: IT_CTX, browseId: channel }),
-            signal: AbortSignal.timeout(12000),
-        });
-        if (!r.ok) {
-            console.warn(`YouTube innertube HTTP ${r.status}: ${channel}`);
-            return null;
+        const [home, liveTab] = await Promise.all([
+            browseText(channel, IT_CTX),
+            browseText(channel, IT_CTX_EN, LIVE_TAB_PARAMS),
+        ]);
+        const liveMap = liveTab ? liveViewerMap(liveTab) : new Map<string, number>();
+        const homeFirst = home ? (home.match(/"videoId":"([a-zA-Z0-9_-]{11})"/)?.[1] || null) : null;
+
+        // 1) Home ilk videosu gerçekten canlıysa onu kullan.
+        if (homeFirst && liveMap.has(homeFirst)) {
+            console.log(`YouTube innertube home-live OK: ${channel} -> ${homeFirst}`);
+            return homeFirst;
         }
-        const text = await r.text();
-        // Kanal canlıysa canlı yayın home'un en başında → ilk videoId.
-        const m = text.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
-        if (m) {
-            console.log(`YouTube innertube OK: ${channel} -> ${m[1]}`);
-            return m[1];
+        // 2) Değilse: Canlı sekmesinde en çok izlenen gerçek canlıyı seç.
+        if (liveMap.size) {
+            let best: string | null = null, bestN = -1;
+            for (const [id, n] of liveMap) if (n > bestN) { bestN = n; best = id; }
+            console.log(`YouTube innertube live-tab OK: ${channel} -> ${best} (${bestN} izleyici)`);
+            return best;
         }
-        console.warn(`YouTube innertube: ${channel} videoId yok (boyut=${text.length}, consent=${/consent\.youtube|sorry\/index/i.test(text)})`);
+        // 3) Canlı sekmesi boş → home ilk videosu (eski davranış yedeği).
+        if (homeFirst) {
+            console.log(`YouTube innertube home-fallback: ${channel} -> ${homeFirst}`);
+            return homeFirst;
+        }
+        console.warn(`YouTube innertube: ${channel} canlı bulunamadı (home boyut=${home?.length ?? 0})`);
         return null;
     } catch (e: any) {
         console.warn(`YouTube innertube hata: ${channel} — ${e?.message || e}`);
