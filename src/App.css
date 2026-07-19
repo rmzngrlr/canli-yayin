@@ -1463,6 +1463,24 @@ body, html, #root {
 }
 .settings-tab-content .settings-section {
   margin-top: 0;
+  max-width: none;              /* sekme içeriği 400px'e sıkışmasın, genişliği kullansın */
+}
+/* Formlar 2 sütun (dar ekranda tek sütun); başlık/buton/ipucu tam satır kaplar */
+.settings-tab-content .settings-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 22px;
+  align-items: start;
+  max-width: 1100px;
+}
+.settings-tab-content .settings-form h4,
+.settings-tab-content .settings-form .save-btn,
+.settings-tab-content .settings-form .preset-hint {
+  grid-column: 1 / -1;
+}
+.settings-tab-content .settings-form .save-btn {
+  justify-self: start;
+  min-width: 220px;
 }
 /* Aynı sekmede birden çok bölüm varsa (Şifre + Güvenlik) araya ayırıcı koy */
 .settings-tab-content .settings-section + .settings-section {
@@ -1475,6 +1493,7 @@ body, html, #root {
 @media (max-width: 680px) {
   .settings-container { padding: 16px; }
   .settings-card { padding: 20px; }
+  .settings-tab-content .settings-form { grid-template-columns: 1fr; }
   .settings-body {
     flex-direction: column;
     gap: 14px;
