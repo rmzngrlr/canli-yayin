@@ -169,6 +169,12 @@ function Dashboard() {
   const isPortraitFocusMode = !isMobilePortrait && isPortrait && !!focusedStreamId;
   const isDesktopPortraitUnfocused = !isMobilePortrait && isPortrait && !focusedStreamId;
 
+  // Geniş ekran + odak + çok yayın: standart ızgara 4 sütunu aşınca (>=14 yayın)
+  // büyütülen kutu 2x2 sol üstte + sağında 2x2 dört küçük SABİT kalır; kalanlar
+  // altta 2 satırlık yatay-kaydırmalı şeride akar (fazlalıklar sağa taşıp kaydırılır).
+  // <=13 yayında mevcut auto-grid zaten istenen görünümü (4 sütun) veriyor.
+  const isFocus2Row = !isMobilePortrait && !isPortrait && !!focusedStreamId && streams.length >= 14;
+
   // Grid Calculation
   const calculateGridDims = (count, hasFocus) => {
     if (count === 0) return { cols: 1, rows: 1 };
@@ -224,7 +230,7 @@ function Dashboard() {
 
   let gridStyle = {};
 
-  if (isMobilePortrait || isPortraitFocusMode || isDesktopPortraitUnfocused) {
+  if (isMobilePortrait || isPortraitFocusMode || isDesktopPortraitUnfocused || isFocus2Row) {
     // In these modes, we override standard grid styles.
     // The main container will handle this through specific CSS classes.
     // We just need to make sure we don't apply the inline styles that would break it.
@@ -241,6 +247,21 @@ function Dashboard() {
       height: gridRatio > screenRatio ? 'auto' : '100%',
     };
   }
+
+  // İki-satır odak modu için kutu: 4 sütun x 4 satır eşdeğeri (16:9) — auto-grid
+  // ile birebir aynı çerçeve, ekrana sığar (letterbox). Kutular içeride 16:9 kalır.
+  const focus2Style = {
+    aspectRatio: '16 / 9',
+    width: (16 / 9) > screenRatio ? '100%' : 'auto',
+    height: (16 / 9) > screenRatio ? 'auto' : '100%',
+  };
+  const focusedStream = focusedStreamId ? streams.find((s) => s.id === focusedStreamId) : null;
+  const unfocusedStreams = streams.filter((s) => s.id !== focusedStreamId);
+  const focus2TopStreams = unfocusedStreams.slice(0, 4);   // sağ 2x2 (sabit)
+  const focus2BottomStreams = unfocusedStreams.slice(4);   // alt şerit (kaydırmalı)
+  // Alt şerit hep 2 satır; sütun sayısı içeriğe göre → satır-öncelikli (row-major)
+  // dolum, tıpkı auto-grid gibi. 4'ten fazla sütun olunca yatay kaydırma çıkar.
+  const focus2BottomCols = Math.max(1, Math.ceil(focus2BottomStreams.length / 2));
 
   return (
     <div className="app-container">
@@ -329,6 +350,60 @@ function Dashboard() {
               ))}
             </div>
           </>
+        ) : streams.length > 0 && isFocus2Row ? (
+          // Geniş ekran + çok yayın odak modu: üstte büyük 2x2 + sağ 2x2 (sabit),
+          // altta 2 satırlık yatay-kaydırmalı şerit (fazlalıklar sağa taşar).
+          <div className="focus2row-container" style={focus2Style}>
+            <div className="focus2row-top">
+              {focusedStream && (
+                <div className="video-cell focus2row-big">
+                  <div className="video-content">
+                    <StreamPlayer
+                      streamKey={focusedStream.id}
+                      streamType={focusedStream.type}
+                      streamUrl={focusedStream.url}
+                      label={focusedStream.name}
+                      isFocused={true}
+                      onToggleFocus={() => toggleFocus(focusedStream.id)}
+                    />
+                  </div>
+                </div>
+              )}
+              {focus2TopStreams.map((stream) => (
+                <div key={stream.id} className="video-cell">
+                  <div className="video-content">
+                    <StreamPlayer
+                      streamKey={stream.id}
+                      streamType={stream.type}
+                      streamUrl={stream.url}
+                      label={stream.name}
+                      isFocused={false}
+                      onToggleFocus={() => toggleFocus(stream.id)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div
+              className="focus2row-bottom"
+              style={{ gridTemplateColumns: `repeat(${focus2BottomCols}, 25%)` }}
+            >
+              {focus2BottomStreams.map((stream) => (
+                <div key={stream.id} className="video-cell">
+                  <div className="video-content">
+                    <StreamPlayer
+                      streamKey={stream.id}
+                      streamType={stream.type}
+                      streamUrl={stream.url}
+                      label={stream.name}
+                      isFocused={false}
+                      onToggleFocus={() => toggleFocus(stream.id)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         ) : streams.length > 0 && (
           <div className={`auto-grid-container ${isMobilePortrait ? 'mobile-portrait-mode' : ''} ${isDesktopPortraitUnfocused ? 'desktop-portrait-unfocused-mode' : ''}`} style={gridStyle}>
             {streams.map((stream) => {
