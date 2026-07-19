@@ -268,9 +268,9 @@ function Dashboard() {
   const unfocusedStreams = streams.filter((s) => s.id !== focusedStreamId);
   const focus2TopStreams = unfocusedStreams.slice(0, 4);   // sağ 2x2 (sabit)
   const focus2BottomStreams = unfocusedStreams.slice(4);   // alt şerit (kaydırmalı)
-  // Alt şerit hep 2 satır; sütun sayısı içeriğe göre → satır-öncelikli (row-major)
-  // dolum, tıpkı auto-grid gibi. 4'ten fazla sütun olunca yatay kaydırma çıkar.
-  const focus2BottomCols = Math.max(1, Math.ceil(focus2BottomStreams.length / 2));
+  // Alt şerit hep 2 satır; SÜTUN-öncelikli (column-major) dolar (CSS
+  // grid-auto-flow:column + grid-auto-columns:25%). Her sütun ardışık bir çift →
+  // görünen ilk 8 = listenin ilk 8 alt yayını; 4 sütunu aşan fazlası kaydırmalı.
 
   return (
     <div className="app-container">
@@ -401,10 +401,7 @@ function Dashboard() {
                 </div>
               ))}
             </div>
-            <div
-              className="focus2row-bottom"
-              style={{ gridTemplateColumns: `repeat(${focus2BottomCols}, 25%)` }}
-            >
+            <div className="focus2row-bottom">
               {focus2BottomStreams.map((stream) => (
                 <div key={stream.id} className="video-cell">
                   <div className="video-content">
