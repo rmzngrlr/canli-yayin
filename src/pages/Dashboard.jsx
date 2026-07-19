@@ -143,6 +143,13 @@ function Dashboard() {
     setFocusedStreamId(prev => prev === id ? null : id);
   };
 
+  // Ses: aynı anda tek yayında ses. Yeni id'yi seçmek eskisini otomatik susturur
+  // (her StreamPlayer isAudioOn'ı bu id ile karşılaştırır). null = hepsi sessiz.
+  const [audioStreamId, setAudioStreamId] = useState(null);
+  const toggleAudio = (id) => {
+    setAudioStreamId(prev => prev === id ? null : id);
+  };
+
   // Responsive Layout Logic
   const [containerSize, setContainerSize] = useState({ width: window.innerWidth, height: window.innerHeight });
 
@@ -329,6 +336,8 @@ function Dashboard() {
                     label={stream.name}
                     isFocused={true}
                     onToggleFocus={() => toggleFocus(stream.id)}
+                    isAudioOn={audioStreamId === stream.id}
+                    onToggleAudio={() => toggleAudio(stream.id)}
                   />
                 </div>
               </div>
@@ -346,6 +355,8 @@ function Dashboard() {
                       label={stream.name}
                       isFocused={false}
                       onToggleFocus={() => toggleFocus(stream.id)}
+                    isAudioOn={audioStreamId === stream.id}
+                    onToggleAudio={() => toggleAudio(stream.id)}
                     />
                   </div>
                 </div>
@@ -367,6 +378,8 @@ function Dashboard() {
                       label={focusedStream.name}
                       isFocused={true}
                       onToggleFocus={() => toggleFocus(focusedStream.id)}
+                      isAudioOn={audioStreamId === focusedStream.id}
+                      onToggleAudio={() => toggleAudio(focusedStream.id)}
                     />
                   </div>
                 </div>
@@ -381,6 +394,8 @@ function Dashboard() {
                       label={stream.name}
                       isFocused={false}
                       onToggleFocus={() => toggleFocus(stream.id)}
+                    isAudioOn={audioStreamId === stream.id}
+                    onToggleAudio={() => toggleAudio(stream.id)}
                     />
                   </div>
                 </div>
@@ -400,6 +415,8 @@ function Dashboard() {
                       label={stream.name}
                       isFocused={false}
                       onToggleFocus={() => toggleFocus(stream.id)}
+                    isAudioOn={audioStreamId === stream.id}
+                    onToggleAudio={() => toggleAudio(stream.id)}
                     />
                   </div>
                 </div>
@@ -438,6 +455,8 @@ function Dashboard() {
                       label={stream.name}
                       isFocused={isFocused}
                       onToggleFocus={() => toggleFocus(stream.id)}
+                    isAudioOn={audioStreamId === stream.id}
+                    onToggleAudio={() => toggleAudio(stream.id)}
                     />
                   </div>
                 </div>

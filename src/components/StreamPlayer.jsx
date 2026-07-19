@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import { Maximize2, Minimize2, Volume2, VolumeX } from 'lucide-react';
 import { getEmbedUrl } from '../utils/stream';
 import Hls from 'hls.js';
 
@@ -24,10 +24,11 @@ const getYoutubeChannelId = (url) => {
   return m ? m[1] : null;
 };
 
-const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus }) => {
+const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [liveVideoId, setLiveVideoId] = useState(null);
   const videoRef = useRef(null);
+  const iframeRef = useRef(null);
 
   const ytChannelId = streamType === 'youtube' ? getYoutubeChannelId(streamUrl) : null;
   // For channel-based youtube: use the resolved live id. Otherwise the stored id.
@@ -181,6 +182,33 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     };
   }, [streamUrl, streamType]);
 
+  // Ses: aynı anda tek yayın sesli (Dashboard'daki audioStreamId ile). Bu hücre
+  // "sesli seçili" (isAudioOn) ise aç, değilse sustur. muted attr'ı ilk otomatik
+  // oynatma için kalır; sonrasını ref/postMessage üzerinden kontrol ederiz.
+  useEffect(() => {
+    if (streamType === 'hls' && videoRef.current) {
+      // Tıklama bir kullanıcı hareketi olduğundan tarayıcı sesi açmaya izin verir.
+      videoRef.current.muted = !isAudioOn;
+    }
+  }, [isAudioOn, streamType, youtubeVideoId]);
+
+  // YouTube sesi: enablejsapi'li iframe'e postMessage ile mute/unMute. iframe
+  // henüz hazır değilse komut yok sayılır → kısa gecikmeyle bir kez daha dener.
+  useEffect(() => {
+    if (streamType !== 'youtube' || !youtubeVideoId) return;
+    const cmd = (func, args = []) => {
+      const w = iframeRef.current && iframeRef.current.contentWindow;
+      if (w) w.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+    };
+    const apply = () => {
+      if (isAudioOn) { cmd('unMute'); cmd('setVolume', [100]); }
+      else { cmd('mute'); }
+    };
+    apply();
+    const t = setTimeout(apply, 600);
+    return () => clearTimeout(t);
+  }, [isAudioOn, youtubeVideoId, streamType]);
+
   if (!streamKey) return null;
 
   return (
@@ -191,12 +219,18 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     >
       {streamType === 'youtube' ? (
         youtubeVideoId ? (
-          <iframe
-            src={getEmbedUrl(youtubeVideoId)}
-            title={`YouTube Stream ${youtubeVideoId}`}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-          ></iframe>
+          <>
+            <iframe
+              ref={iframeRef}
+              src={getEmbedUrl(youtubeVideoId)}
+              title={`YouTube Stream ${youtubeVideoId}`}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+            ></iframe>
+            {/* Tıklama kalkanı: YouTube oynatıcı arayüzü tıklamayla açılmasın;
+                website (HLS) yayınları gibi pasif dursun. */}
+            <div className="yt-click-guard" />
+          </>
         ) : (
           <div className="stream-loading">Canlı yayın yükleniyor…</div>
         )
@@ -210,7 +244,14 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
         />
       )}
 
-      {/* Overlay Label (Visible on Hover) */}
+      {/* Sesi açık hücrede her zaman görünen küçük gösterge */}
+      {isAudioOn && (
+        <div className="audio-on-indicator" title="Sesi açık">
+          <Volume2 size={13} />
+        </div>
+      )}
+
+      {/* Overlay Label + kontroller (hover'da görünür) */}
       <div
         className={`player-overlay ${isHovered ? 'visible' : ''}`}
         style={{
@@ -226,40 +267,34 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
           opacity: isHovered ? 1 : 0,
           transition: 'opacity 0.2s',
           pointerEvents: 'none',
+          zIndex: 3,
         }}
       >
         <div style={{ color: '#fff', fontSize: '0.9rem', fontWeight: '500', textShadow: '0 1px 2px #000' }}>
           {label || streamKey}
         </div>
 
-        {onToggleFocus && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleFocus();
-            }}
-            className="focus-toggle-btn"
-            style={{
-              background: 'rgba(255, 255, 255, 0.2)',
-              border: 'none',
-              borderRadius: '4px',
-              color: 'white',
-              padding: '6px',
-              cursor: 'pointer',
-              pointerEvents: 'auto',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              backdropFilter: 'blur(2px)',
-              transition: 'background 0.2s'
-            }}
-            title={isFocused ? "Küçült" : "Odakla"}
-            onMouseOver={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.4)'}
-            onMouseOut={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.2)'}
-          >
-            {isFocused ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: '6px' }}>
+          {onToggleAudio && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onToggleAudio(); }}
+              className={`player-icon-btn ${isAudioOn ? 'active' : ''}`}
+              title={isAudioOn ? 'Sesi kapat' : 'Sesi aç'}
+            >
+              {isAudioOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
+            </button>
+          )}
+
+          {onToggleFocus && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onToggleFocus(); }}
+              className="player-icon-btn"
+              title={isFocused ? 'Küçült' : 'Odakla'}
+            >
+              {isFocused ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

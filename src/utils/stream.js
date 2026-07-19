@@ -119,5 +119,9 @@ export const parseStreamUrl = async (url) => {
 };
 
 export const getEmbedUrl = (videoId) => {
-  return `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&controls=1`;
+  // Website (HLS) yayınları gibi çıplak görünsün diye YouTube süsleri kapatıldı
+  // (controls=0, modestbranding, rel=0, iv_load_policy=3, fs=0, disablekb=1).
+  // enablejsapi=1: sesi uygulamadan postMessage ile açıp kapatabilmek için.
+  // autoplay+mute: tarayıcı otomatik oynatma politikası (sessiz başlar).
+  return `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&fs=0&disablekb=1&enablejsapi=1`;
 };

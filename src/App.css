@@ -623,6 +623,51 @@ body, html, #root {
   border: none;
 }
 
+/* YouTube tıklama kalkanı: iframe'in üzerinde şeffaf katman → oynatıcı arayüzü
+   tıklamayla açılmaz, website (HLS) yayınları gibi pasif durur. */
+.yt-click-guard {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: transparent;
+}
+
+/* Hücre ikon düğmeleri (ses / odak) */
+.player-icon-btn {
+  background: rgba(255, 255, 255, 0.2);
+  border: none;
+  border-radius: 4px;
+  color: #fff;
+  padding: 6px;
+  cursor: pointer;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+  transition: background 0.2s;
+}
+.player-icon-btn:hover { background: rgba(255, 255, 255, 0.4); }
+.player-icon-btn.active { background: var(--accent-color, #1d9bf0); }
+.player-icon-btn.active:hover { background: var(--accent-hover, #1a8cd8); }
+
+/* Sesi açık göstergesi (her zaman görünür, hangi yayının sesli olduğu belli olsun) */
+.audio-on-indicator {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--accent-color, #1d9bf0);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
 
 .empty-state {
   width: 100%;
