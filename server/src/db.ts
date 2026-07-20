@@ -69,36 +69,61 @@ export const getDb = async () => {
         )
     `);
 
+    // live_only: kanal 7/24 yayında DEĞİL, sadece ara sıra canlıya giriyor (ör.
+    // Anadolu Ajansı). Bu kanallarda çözümleyici "canlı yoksa en yeni videoya düş"
+    // yedeğini ATLAR ve açıkça "kapalı" döner — yoksa eski bir kayıt canlıymış gibi
+    // oynardı. Mevcut tüm kanallar 7/24 olduğu için DEFAULT 0 doğru.
+    try {
+        await dbInstance.execute('ALTER TABLE preset_channels ADD COLUMN live_only TINYINT(1) NOT NULL DEFAULT 0');
+    } catch (e: any) {
+        if (e?.code !== 'ER_DUP_FIELDNAME') throw e;
+    }
+
     // Varsayılan hazır kanallar. INSERT IGNORE: eksik olanları ekler, mevcut olanlara
     // (admin düzenlemiş/sıralamış olabilir) DOKUNMAZ. Böylece koda yeni kanal ekleyip
     // backend'i restart etmek yeterli (SQL gerekmez). Bir varsayılanı kalıcı kaldırmak
     // için bu listeden de çıkar; yoksa restart'ta INSERT IGNORE ile geri gelir.
-    const presetDefaults: Array<[string, string, string, string | null, string | null]> = [
-        ['a-haber',      'A Haber',      'youtube', null, 'UCKQhfw-lzz0uKnE1fY1PsAA'],
-        ['trt-haber',    'TRT Haber',    'hls',     'https://tv-trthaber.medya.trt.com.tr/master.m3u8', null],
-        ['cnn-turk',     'CNN TÜRK',     'youtube', null, 'UCV6zcRug6Hqp1UX_FdyUeBg'],
-        ['haberturk',    'Habertürk',    'hls',     'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b', null],
-        ['ntv',          'NTV',          'hls',     'https://dogus.daioncdn.net/ntv/ntv.m3u8?ce=3', null],
-        ['tv100',        'tv100',        'youtube', null, 'UCndsdUW_oPLqpQJY9J8oIRg'],
-        ['24-tv',        '24 TV',        'youtube', null, 'UCN7VYCsI4Lx1-J4_BtjoWUA'],
-        ['halk-tv',      'Halk TV',      'hls',     'https://halktv.daioncdn.net/halktv/halktv.m3u8?app=c86957d3-74a7-44da-9ad2-dc358c769609', null],
-        ['sozcu-tv',     'Sözcü TV',     'youtube', null, 'UCOulx_rep5O4i9y6AyDqVvw'],
-        ['tgrt-haber',   'TGRT Haber',   'hls',     'https://canli.tgrthaber.com/tgrt.m3u8', null],
-        ['haber-global', 'Haber Global', 'youtube', null, 'UCtc-a9ZUIg0_5HpsPxEO7Qg'],
-        ['bengu-turk',   'Bengü Türk',   'youtube', null, 'UChNgvcVZ_ggDdZ0zCcuuzFw'],
-        ['tvnet',        'tvnet',        'youtube', null, 'UC8rh34IlJTN0lDZlTwzWzjg'],
+    // 6. alan = live_only (1 = sadece canlıyken göster).
+    const presetDefaults: Array<[string, string, string, string | null, string | null, number]> = [
+        ['a-haber',      'A Haber',      'youtube', null, 'UCKQhfw-lzz0uKnE1fY1PsAA', 0],
+        ['trt-haber',    'TRT Haber',    'hls',     'https://tv-trthaber.medya.trt.com.tr/master.m3u8', null, 0],
+        ['cnn-turk',     'CNN TÜRK',     'youtube', null, 'UCV6zcRug6Hqp1UX_FdyUeBg', 0],
+        ['haberturk',    'Habertürk',    'hls',     'https://ciner.daioncdn.net/haberturktv/haberturktv.m3u8?app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b', null, 0],
+        ['ntv',          'NTV',          'hls',     'https://dogus.daioncdn.net/ntv/ntv.m3u8?ce=3', null, 0],
+        ['tv100',        'tv100',        'youtube', null, 'UCndsdUW_oPLqpQJY9J8oIRg', 0],
+        ['24-tv',        '24 TV',        'youtube', null, 'UCN7VYCsI4Lx1-J4_BtjoWUA', 0],
+        ['halk-tv',      'Halk TV',      'hls',     'https://halktv.daioncdn.net/halktv/halktv.m3u8?app=c86957d3-74a7-44da-9ad2-dc358c769609', null, 0],
+        ['sozcu-tv',     'Sözcü TV',     'youtube', null, 'UCOulx_rep5O4i9y6AyDqVvw', 0],
+        ['tgrt-haber',   'TGRT Haber',   'hls',     'https://canli.tgrthaber.com/tgrt.m3u8', null, 0],
+        ['haber-global', 'Haber Global', 'youtube', null, 'UCtc-a9ZUIg0_5HpsPxEO7Qg', 0],
+        ['bengu-turk',   'Bengü Türk',   'youtube', null, 'UChNgvcVZ_ggDdZ0zCcuuzFw', 0],
+        ['tvnet',        'tvnet',        'youtube', null, 'UC8rh34IlJTN0lDZlTwzWzjg', 0],
         // 2026-07-19 eklendi (kaynaklar doğrulandı):
-        ['trt-1',        'TRT 1',        'hls',     'https://tv-trt1.medya.trt.com.tr/master.m3u8', null],
-        ['trt-spor',     'TRT Spor',     'hls',     'https://tv-trtspor1.medya.trt.com.tr/master.m3u8', null],
-        ['a-spor',       'A Spor',       'youtube', null, 'UCJElRTCNEmLemgirqvsW63Q'],
-        ['a-para',       'A Para',       'youtube', null, 'UCzrGg6iyRDuUSnO0cQ5oLcA'],
+        ['trt-1',        'TRT 1',        'hls',     'https://tv-trt1.medya.trt.com.tr/master.m3u8', null, 0],
+        ['trt-spor',     'TRT Spor',     'hls',     'https://tv-trtspor1.medya.trt.com.tr/master.m3u8', null, 0],
+        ['a-spor',       'A Spor',       'youtube', null, 'UCJElRTCNEmLemgirqvsW63Q', 0],
+        ['a-para',       'A Para',       'youtube', null, 'UCzrGg6iyRDuUSnO0cQ5oLcA', 0],
+        // Anadolu Ajansı: 7/24 DEĞİL — sadece ara sıra canlıya girer (basın toplantısı,
+        // zirve, kabine sonrası). live_only=1 → yayında değilken "kapalı" gösterilir,
+        // eski bir video canlıymış gibi oynatılmaz. Kanal id'si aa.com.tr'nin kendi
+        // YouTube bağlantısından çapraz doğrulandı.
+        ['anadolu-ajansi', 'Anadolu Ajansı', 'youtube', null, 'UCVbZYhcirOke2vipxs4lT2w', 1],
     ];
     for (let i = 0; i < presetDefaults.length; i++) {
-        const [slug, name, type, url, channelId] = presetDefaults[i];
+        const [slug, name, type, url, channelId, liveOnly] = presetDefaults[i];
         await dbInstance.execute(
-            'INSERT IGNORE INTO preset_channels (slug, name, type, url, channel_id, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
-            [slug, name, type, url, channelId, i]
+            'INSERT IGNORE INTO preset_channels (slug, name, type, url, channel_id, sort_order, live_only) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [slug, name, type, url, channelId, i, liveOnly]
         );
+    }
+
+    // live_only, mevcut satırlarda INSERT IGNORE ile güncellenmez (satır zaten var).
+    // Varsayılan olarak live_only isteyen kanalları idempotent şekilde güvenceye al —
+    // aksi halde AA daha önce eklenmişse bayrağı 0 kalır ve eski video oynardı.
+    for (const [slug, , , , , liveOnly] of presetDefaults) {
+        if (liveOnly === 1) {
+            await dbInstance.execute('UPDATE preset_channels SET live_only = 1 WHERE slug = ? AND live_only = 0', [slug]);
+        }
     }
 
     return dbInstance;

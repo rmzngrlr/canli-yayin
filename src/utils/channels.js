@@ -30,6 +30,9 @@ export const PRESET_CHANNELS = [
   { slug: 'trt-spor',     name: 'TRT Spor',     type: 'hls',     url: 'https://tv-trtspor1.medya.trt.com.tr/master.m3u8' },
   { slug: 'a-spor',       name: 'A Spor',       type: 'youtube', channelId: 'UCJElRTCNEmLemgirqvsW63Q' },
   { slug: 'a-para',       name: 'A Para',       type: 'youtube', channelId: 'UCzrGg6iyRDuUSnO0cQ5oLcA' },
+  // 7/24 DEĞİL: sadece ara sıra canlıya girer. "Sadece canlıyken göster" bayrağı
+  // sunucuda (preset_channels.live_only) tutulur; yayında değilken hücre "kapalı" gösterir.
+  { slug: 'anadolu-ajansi', name: 'Anadolu Ajansı', type: 'youtube', channelId: 'UCVbZYhcirOke2vipxs4lT2w' },
 ];
 
 // Preset'i uygulamanın sakladığı yayın nesnesine dönüştürür ({id, name, type, url, slug}).

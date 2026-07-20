@@ -23,6 +23,12 @@ function Dashboard() {
   const streamsRef = useRef(streams);
   useEffect(() => { streamsRef.current = streams; }, [streams]);
 
+  // Hangi hücre şu an gerçekten yayında? StreamPlayer bildirir (ör. Anadolu Ajansı
+  // yayında değilken false). Ref'te tutulur → bildirim re-render tetiklemez.
+  // Amaç: yayında olmayan bir hücreye odaklanınca sesin oraya atanıp (tek-ses
+  // modeli) tüm duvarın sessize düşmesini engellemek.
+  const liveStateRef = useRef({});
+
   // Yayın listesini optimistic olarak UI'ya yazar + DB'ye kalıcılaştırır.
   const saveStreamsToDB = async (newStreams) => {
     setStreams(newStreams);
@@ -156,7 +162,9 @@ function Dashboard() {
   const toggleFocus = (id) => {
     const willFocus = focusedStreamId !== id;
     setFocusedStreamId(willFocus ? id : null);
-    if (willFocus) setAudioStreamId(id);
+    // Yayında olmayan hücreye ses atama (yoksa tüm duvar susar, sebebi de belli
+    // olmaz). Bilinmiyorsa (undefined) atarız — HLS/normal hücreler bildirmez.
+    if (willFocus && liveStateRef.current[id] !== false) setAudioStreamId(id);
   };
 
   // Responsive Layout Logic
@@ -349,6 +357,7 @@ function Dashboard() {
                     isAudioOn={audioStreamId === stream.id}
                     onToggleAudio={() => toggleAudio(stream.id)}
                     onRequestAudio={() => setAudioStreamId(stream.id)}
+                    onLiveStateChange={(live) => { liveStateRef.current[stream.id] = live; }}
                   />
                 </div>
               </div>
@@ -369,6 +378,7 @@ function Dashboard() {
                     isAudioOn={audioStreamId === stream.id}
                     onToggleAudio={() => toggleAudio(stream.id)}
                     onRequestAudio={() => setAudioStreamId(stream.id)}
+                    onLiveStateChange={(live) => { liveStateRef.current[stream.id] = live; }}
                     />
                   </div>
                 </div>
@@ -435,6 +445,7 @@ function Dashboard() {
                       isAudioOn={audioStreamId === stream.id}
                       onToggleAudio={() => toggleAudio(stream.id)}
                       onRequestAudio={() => setAudioStreamId(stream.id)}
+                      onLiveStateChange={(live) => { liveStateRef.current[stream.id] = live; }}
                     />
                   </div>
                 </div>

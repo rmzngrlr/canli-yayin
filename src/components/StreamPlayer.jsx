@@ -24,13 +24,19 @@ const getYoutubeChannelId = (url) => {
   return m ? m[1] : null;
 };
 
-const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onRequestAudio }) => {
+const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onRequestAudio, onLiveStateChange }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [liveVideoId, setLiveVideoId] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  // Kanal bazlı YouTube yayınının durumu: 'resolving' | 'live' | 'offline' | 'error'.
+  // 'offline' = kanal şu an gerçekten yayında değil (backend live:false dedi).
+  const [liveStatus, setLiveStatus] = useState('resolving');
+  const [lastCheckAt, setLastCheckAt] = useState(null);
   const videoRef = useRef(null);
   const iframeRef = useRef(null);
   const containerRef = useRef(null);
+  const pollRef = useRef(null);
+  const liveCbRef = useRef(null);
 
   // Tam ekran bu tarayıcıda destekleniyor mu (iPhone'da <div> tam ekranı yok →
   // buton gizlenir, ölü buton olmasın).
@@ -46,32 +52,107 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
   // restart) many channels resolve at once and some requests are slow/dropped;
   // a single attempt would leave the cell stuck on "yükleniyor" forever. Retrying
   // every few seconds lets it recover on its own once the backend cache warms up.
+  // Backend "sadece canlıyken göster" (live_only) kanallarda — ör. Anadolu Ajansı,
+  // 7/24 yayında değil — 200 + {live:false} ile KESİN "şu an kapalı" der. 7/24
+  // kanallarda bu cevap hiç gelmez, davranışları değişmez.
+  //
+  // ZERO-REMOUNT KURALI: yayın bir kez bulunduktan sonra liveVideoId ASLA
+  // sıfırlanmaz. iframe'i sökmek, yayın geri geldiğinde hücreyi baştan yükletirdi.
+  // "Kapalı" bilgisi iframe'in ÜZERİNE overlay olarak çizilir (render'a bak).
+  //
+  // Dep dizisi kasten sadece [ytChannelId]: zamanlayıcı/deneme sayacı gibi
+  // değişkenler ref'te tutulur; deps'e eklenseler effect yeniden çalışır ve her
+  // yoklamada iframe sökülürdü.
   useEffect(() => {
     if (!ytChannelId) return;
-    let cancelled = false;
-    let timer;
-    setLiveVideoId(null);
 
-    const attempt = (triesLeft) => {
+    const OFFLINE_MS = 90000;      // kapalıyken: yayına girişi ~90 sn içinde yakala
+    const LIVE_MS = 5 * 60000;     // canlıyken: seyrek kontrol (id değişimi / bitiş)
+    // Hücreler aynı anda sunucuya yüklenmesin diye hücre başına sabit dağıtım payı.
+    const jitter = Math.floor(Math.random() * 30000);
+
+    const st = { cancelled: false, timer: null, tries: 0, backoff: 5000, lastRunAt: 0 };
+    pollRef.current = st;
+    setLiveVideoId(null);
+    setLiveStatus('resolving');
+
+    const schedule = (ms) => {
+      if (st.cancelled) return;
+      clearTimeout(st.timer);
+      st.timer = setTimeout(() => run(), ms);
+    };
+
+    const run = (force) => {
+      if (st.cancelled) return;
+      // Sekme arkaplandayken boşa yoklama yapma (gece açık kalan duvar için).
+      if (!force && typeof document !== 'undefined' && document.hidden) {
+        schedule(30000);
+        return;
+      }
+      st.lastRunAt = Date.now();
       fetch(`/api/youtube-live?channel=${encodeURIComponent(ytChannelId)}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (cancelled) return;
-          if (d && d.videoId) {
-            setLiveVideoId(d.videoId);
-          } else if (triesLeft > 0) {
-            timer = setTimeout(() => attempt(triesLeft - 1), 5000);
+        .then(async (r) => ({ ok: r.ok, data: await r.json().catch(() => null) }))
+        .then(({ ok, data }) => {
+          if (st.cancelled) return;
+          setLastCheckAt(Date.now());
+          if (data && data.videoId) {
+            st.tries = 0; st.backoff = 5000;
+            setLiveVideoId(data.videoId); // aynı id ise React no-op → iframe'e dokunulmaz
+            setLiveStatus('live');
+            schedule(LIVE_MS + jitter);
+          } else if (ok && data && data.live === false) {
+            // KESİN kapalı. liveVideoId'ye DOKUNMA: varsa iframe yerinde kalsın.
+            st.tries = 0; st.backoff = 5000;
+            setLiveStatus('offline');
+            schedule(OFFLINE_MS + jitter);
+          } else if (st.tries < 2) {
+            st.tries += 1;      // soğuk backend / geçici hata: kısa süre ısrar et
+            schedule(5000);
+          } else {
+            setLiveStatus((s) => (s === 'live' ? 'live' : 'error'));
+            st.backoff = Math.min(st.backoff * 2, OFFLINE_MS);
+            schedule(st.backoff);
           }
         })
         .catch(() => {
-          if (!cancelled && triesLeft > 0) timer = setTimeout(() => attempt(triesLeft - 1), 5000);
+          if (st.cancelled) return;
+          setLastCheckAt(Date.now());
+          setLiveStatus((s) => (s === 'live' ? 'live' : 'error'));
+          st.backoff = Math.min(st.backoff * 2, OFFLINE_MS);
+          schedule(st.backoff);
         });
     };
 
-    attempt(12); // ~1 dk boyunca 5 sn aralıkla dene
+    st.force = () => run(true);   // "Şimdi dene" düğmesi
+    run();
 
-    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+    // Sekme öne gelince / internet dönünce hemen bak (çok sık tetiklenmesin).
+    const onWake = () => {
+      if (document.hidden) return;
+      if (Date.now() - st.lastRunAt > 20000) run(true);
+    };
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('online', onWake);
+
+    return () => {
+      st.cancelled = true;
+      clearTimeout(st.timer);
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('online', onWake);
+    };
   }, [ytChannelId]);
+
+  // Kanal çözümü olmayan hücreler (HLS, doğrudan video id'li YouTube) her zaman
+  // "canlı" sayılır — onlarda çözümleyici hiç çalışmaz.
+  const effectiveStatus = ytChannelId ? liveStatus : 'live';
+  const isLiveNow = effectiveStatus === 'live';
+
+  // Dashboard'a canlılık bildir: ölü hücreye odak/ses atanıp tüm duvarın
+  // susmasını engeller. Ref üzerinden → prop kimliği değişse de effect çalkalanmaz.
+  liveCbRef.current = onLiveStateChange;
+  useEffect(() => {
+    if (liveCbRef.current) liveCbRef.current(isLiveNow);
+  }, [isLiveNow]);
 
   useEffect(() => {
     let hls;
@@ -261,7 +342,9 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
       const req = el.requestFullscreen || el.webkitRequestFullscreen;
       if (req) {
         Promise.resolve(req.call(el)).catch(() => {});
-        if (onRequestAudio) onRequestAudio(); // tam ekran → ses de bu yayına gitsin
+        // Tam ekran → ses de bu yayına gitsin. Ama yayın kapalıysa ATAMA: sesi
+        // ölü bir hücreye vermek tüm duvarı sessize alırdı (tek-ses modeli).
+        if (isLiveNow && onRequestAudio) onRequestAudio();
       }
     }
   };
@@ -276,7 +359,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
       onMouseLeave={() => setIsHovered(false)}
     >
       {streamType === 'youtube' ? (
-        youtubeVideoId ? (
+        youtubeVideoId && (
           <>
             <iframe
               ref={iframeRef}
@@ -296,8 +379,6 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
               }}
             />
           </>
-        ) : (
-          <div className="stream-loading">Canlı yayın yükleniyor…</div>
         )
       ) : (
         <video
@@ -307,6 +388,42 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
           muted
           controls={false}
         />
+      )}
+
+      {/* Durum katmanı — iframe'in ÜZERİNE çizilir, YERİNE değil. Böylece yayın
+          bittiğinde/geri geldiğinde hücre sökülüp yeniden yüklenmez. */}
+      {!isLiveNow && (
+        <div className={`stream-state stream-state--${effectiveStatus}`}>
+          {label && <div className="stream-state-label">{label}</div>}
+          <div className="stream-state-title">
+            {effectiveStatus === 'resolving' && 'Canlı yayın yükleniyor…'}
+            {effectiveStatus === 'offline' && 'Şu an canlı yayın yok'}
+            {effectiveStatus === 'error' && 'Sunucuya ulaşılamıyor'}
+          </div>
+          {effectiveStatus !== 'resolving' && (
+            <>
+              <div className="stream-state-sub">
+                {effectiveStatus === 'offline'
+                  ? 'Yayın başlayınca otomatik açılacak'
+                  : 'Otomatik olarak tekrar denenecek'}
+              </div>
+              <div className="stream-state-actions">
+                {lastCheckAt && (
+                  <span className="stream-state-time">
+                    Son kontrol {new Date(lastCheckAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="stream-state-btn"
+                  onClick={(e) => { e.stopPropagation(); if (pollRef.current && pollRef.current.force) pollRef.current.force(); }}
+                >
+                  Şimdi dene
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       )}
 
       {/* Sesi açık hücrede her zaman görünen küçük gösterge */}
@@ -343,9 +460,12 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
         <div style={{ display: 'flex', gap: '6px' }}>
           {onToggleAudio && (
             <button
-              onClick={(e) => { e.stopPropagation(); onToggleAudio(); }}
-              className={`player-icon-btn ${isAudioOn ? 'active' : ''}`}
-              title={isAudioOn ? 'Sesi kapat' : 'Sesi aç'}
+              onClick={(e) => { e.stopPropagation(); if (isLiveNow) onToggleAudio(); }}
+              className={`player-icon-btn ${isAudioOn ? 'active' : ''} ${isLiveNow ? '' : 'disabled'}`}
+              disabled={!isLiveNow}
+              /* Yayında olmayan hücrede sesi seçmek, tek-ses modelinde tüm duvarı
+                 sessize alır ve sebebi görünmez → burada pasif. */
+              title={isLiveNow ? (isAudioOn ? 'Sesi kapat' : 'Sesi aç') : 'Bu kanal şu an yayında değil'}
             >
               {isAudioOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
             </button>
