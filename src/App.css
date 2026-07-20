@@ -433,10 +433,21 @@ body, html, #root {
   box-shadow: none;
 }
 
-.stream-list {
+/* Panelin kaydırılabilir gövdesi (başlık + alt bilgi sabit kalır).
+   min-height:0 ŞART: flex çocuğu içeriğinden küçülemezse taşma oluşur ve
+   kaydırma hiç çalışmaz. Kaydırma artık form/Hazır Kanallar/Ekli Yayınlar'ın
+   HERHANGİ birinin üzerinde fare tekerleğiyle çalışır — küçük ekranda (14")
+   Hazır Kanallar açıkken içeriğin erişilemez kalması bu yüzden bitti. */
+.panel-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  scrollbar-gutter: stable; /* Scroll çubuğu belirip kaybolurken kart genişliği kaymasın */
+  scrollbar-gutter: stable; /* Scroll çubuğu belirip kaybolurken genişlik kaymasın */
+  overscroll-behavior: contain; /* panelin sonunda tekerlek arkadaki sayfaya geçmesin */
+}
+
+/* Artık kendi kaydırma alanı yok: .panel-scroll içinde doğal yüksekliğiyle akar. */
+.stream-list {
   padding: 20px;
 }
 

@@ -198,6 +198,12 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
         </div>
       </div>
 
+      {/* Panelin kaydırılabilir gövdesi: başlık ve alt bilgi sabit kalır, aradaki
+          her şey (form + Hazır Kanallar + Ekli Yayınlar) TEK alanda kayar.
+          Eskiden yalnız .stream-list kayıyordu; küçük ekranda (14" dizüstü) Hazır
+          Kanallar açıkken o liste 0'a çöküyor, kalan içerik panelin altına taşıyor
+          ve kaydırılacak alan kalmadığı için fare tekerleği hiçbir yerde çalışmıyordu. */}
+      <div className="panel-scroll">
       <form onSubmit={handleSubmit} className={`add-form ${editingId ? 'editing-mode' : ''}`}>
         <div className="input-group-col">
           {editingId && <div className="editing-label">Düzenleniyor: {streams.find(s => s.id === editingId)?.name}</div>}
@@ -325,6 +331,7 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
           ))}
         </ul>
       </div>
+      </div>{/* /panel-scroll */}
 
       <div className="panel-footer">
         <p>MŞ'nin Tensipleriyle...</p>
