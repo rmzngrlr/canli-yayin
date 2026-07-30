@@ -96,6 +96,53 @@ function Dashboard() {
     return () => controller.abort();
   }, [token]);
 
+  // Admin bir HAZIR KANALIN kaynağını (YouTube kanal id'si / HLS m3u8) değiştirirse,
+  // panel AÇIKKEN —kullanıcı sayfayı yenilemeden— ekli yayının kaynağı güncellensin.
+  // 15 dk'da bir hazır kanalları yoklar; slug eşleşen yayının YALNIZ kaynağını yerinde
+  // değiştirir (sıra/isim/diğer hücreler korunur → zero-remount: yalnız kaynağı gerçekten
+  // değişen tek hücre yeniden yüklenir). Not: canlı-id tazelemesi ayrı iştir; onu her
+  // StreamPlayer kendi periyodik yoklamasıyla (force'lu) yapar.
+  useEffect(() => {
+    if (!token) return;
+    const POLL_MS = 15 * 60 * 1000;
+
+    const applyPresets = (presets) => {
+      if (!Array.isArray(presets) || presets.length === 0) return;
+      const bySlug = new Map(presets.map((p) => [p.slug, p]));
+      setStreams((prev) => {
+        let changed = false;
+        const next = prev.map((s) => {
+          if (!s || !s.slug) return s;                 // slug'ı olmayan eski kayıt → dokunma
+          const p = bySlug.get(s.slug);
+          if (!p || p.type !== s.type) return s;        // tür kapısı (yanlış türe çevirme)
+          if (p.type === 'youtube' && p.channelId && s.id !== p.channelId) {
+            changed = true;
+            return { ...s, id: p.channelId, url: `https://www.youtube.com/channel/${p.channelId}/live` };
+          }
+          if (p.type === 'hls' && p.url && s.url !== p.url) {
+            changed = true;
+            return { ...s, url: p.url };
+          }
+          return s;
+        });
+        return changed ? next : prev;                   // değişiklik yoksa aynı referans → render yok
+      });
+    };
+
+    const run = () => {
+      if (typeof document !== 'undefined' && document.hidden) return; // arkaplanda boşa çekme
+      fetch('/api/preset-channels', { headers: { Authorization: `Bearer ${token}` } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (d && Array.isArray(d.presets)) applyPresets(d.presets); })
+        .catch(() => { /* geçici hata: sonraki turda tekrar denenir */ });
+    };
+
+    const timer = setInterval(run, POLL_MS);
+    const onWake = () => { if (!document.hidden) run(); };   // sekme öne gelince hemen bak
+    document.addEventListener('visibilitychange', onWake);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onWake); };
+  }, [token]);
+
   // Ekleme (güncel listeyi streamsRef'ten okur — stale closure/boş liste yarışını önler)
   // slug (varsa) hazır kanaldan gelir → admin linki değiştirince kayıt bulunur.
   const addStream = (id, name, url, type = 'youtube', slug) => {

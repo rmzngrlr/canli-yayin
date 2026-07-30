@@ -28,6 +28,10 @@ const LIVE_ONLY_TTL_MS = 2 * 60 * 1000;   // başarı: biten yayın en fazla ~2 
 const LIVE_ONLY_OFF_TTL_MS = 90 * 1000;   // kapalı: yayına girişi ~90 sn içinde yakala
 const MAX_CONCURRENT = 3;                 // InnerTube quota-free ve hafif; yine de nazik kal
 const API_MIN_INTERVAL = 700;             // Data API fallback çağrıları arası min. gecikme
+// force=1: panel açıkken periyodik tazeleme önbelleği aşar → canlı-id rotasyonu 6 saat
+// beklemeden yakalanır. Yine de kanal başına bir TABANA kadar: çok kullanıcı aynı anda
+// yoklasa bile (inFlight dedup + bu taban) kanal başına en fazla ~3 dk'da bir gerçek çözüm.
+const FORCE_FLOOR_MS = 3 * 60 * 1000;
 
 type ResolveResult = { videoId: string | null; offline: boolean };
 
@@ -327,8 +331,16 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     }
 
     const liveOnly = await isLiveOnly(channel);
-    const okTtl = liveOnly ? LIVE_ONLY_TTL_MS : CACHE_TTL_MS;
-    const offTtl = liveOnly ? LIVE_ONLY_OFF_TTL_MS : NEG_TTL_MS;
+    let okTtl = liveOnly ? LIVE_ONLY_TTL_MS : CACHE_TTL_MS;
+    let offTtl = liveOnly ? LIVE_ONLY_OFF_TTL_MS : NEG_TTL_MS;
+    // Panelin periyodik tazelemesi ?force=1 gönderir: 6 saatlik başarı önbelleğini
+    // TABANA (FORCE_FLOOR) kadar kısaltır → 15 dk / 5 dk yoklamalar gerçekten yeniden
+    // çözer; ardışık hızlı çağrılar yine önbellekten döner (yük sınırlı). live_only
+    // ömürleri zaten tabandan kısa olduğundan etkilenmez.
+    if (req.query.force === '1') {
+        okTtl = Math.min(okTtl, FORCE_FLOOR_MS);
+        offTtl = Math.min(offTtl, FORCE_FLOOR_MS);
+    }
 
     // 1) In-memory cache
     const cached = cache.get(channel);

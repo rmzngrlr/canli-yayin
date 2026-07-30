@@ -79,18 +79,21 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     const schedule = (ms) => {
       if (st.cancelled) return;
       clearTimeout(st.timer);
-      st.timer = setTimeout(() => run(), ms);
+      // Periyodik/zamanlı çalıştırmalar önbelleği AŞAR (force=1) → canlı-id değişimi
+      // 6 saat beklemeden yakalanır. Yalnız ilk (mount) çağrı önbelleği kullanır (hızlı açılış).
+      st.timer = setTimeout(() => run({ bypass: true }), ms);
     };
 
-    const run = (force) => {
+    const run = (opts = {}) => {
+      const { wake = false, bypass = false } = opts;
       if (st.cancelled) return;
       // Sekme arkaplandayken boşa yoklama yapma (gece açık kalan duvar için).
-      if (!force && typeof document !== 'undefined' && document.hidden) {
+      if (!wake && typeof document !== 'undefined' && document.hidden) {
         schedule(30000);
         return;
       }
       st.lastRunAt = Date.now();
-      fetch(`/api/youtube-live?channel=${encodeURIComponent(ytChannelId)}`)
+      fetch(`/api/youtube-live?channel=${encodeURIComponent(ytChannelId)}${bypass ? '&force=1' : ''}`)
         .then(async (r) => ({ ok: r.ok, data: await r.json().catch(() => null) }))
         .then(({ ok, data }) => {
           if (st.cancelled) return;
@@ -123,13 +126,13 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
         });
     };
 
-    st.force = () => run(true);   // "Şimdi dene" düğmesi
-    run();
+    st.force = () => run({ wake: true, bypass: true });   // "Şimdi dene" düğmesi (önbelleği aşar)
+    run();   // ilk çözüm: önbellekli → hızlı açılış
 
     // Sekme öne gelince / internet dönünce hemen bak (çok sık tetiklenmesin).
     const onWake = () => {
       if (document.hidden) return;
-      if (Date.now() - st.lastRunAt > 20000) run(true);
+      if (Date.now() - st.lastRunAt > 20000) run({ wake: true, bypass: true });
     };
     document.addEventListener('visibilitychange', onWake);
     window.addEventListener('online', onWake);
