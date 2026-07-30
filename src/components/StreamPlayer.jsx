@@ -159,6 +159,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
 
   useEffect(() => {
     let hls;
+    let destroyed = false;
 
     if (streamType === 'hls' && videoRef.current) {
       const video = videoRef.current;
@@ -257,6 +258,27 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
           video.play().catch(e => console.log("Otomatik oynatma engellendi:", e));
         });
 
+        // HATA-KURTARMA: CANLI yayınlarda ölümcül hata olabilir (segment boşluğu,
+        // anlık kesinti, encoder yeniden başlaması). Kurtarma olmadan hücre siyahta
+        // kalıp bir daha AÇILMIYORDU (sayfa yenilenene dek) — TRT Haber gibi. Ağ
+        // hatası → yüklemeyi yeniden başlat; medya/buffer hatası → dekoderi toparla.
+        // FRAG_BUFFERED'de sayaçlar sıfırlanır → uzun oturumda çok sayıda ayrı
+        // aksaklıktan sağ çıkar; sınır art arda kurtulamayınca sonsuz döngüyü keser.
+        let netTries = 0, mediaTries = 0;
+        hls.on(Hls.Events.FRAG_BUFFERED, () => { netTries = 0; mediaTries = 0; });
+        hls.on(Hls.Events.ERROR, (_evt, data) => {
+          if (!data || !data.fatal || destroyed) return; // ölümcül olmayanı hls.js kendi halleder
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            if (netTries++ < 8) {
+              const wait = Math.min(1000 * netTries, 5000); // nazik backoff
+              setTimeout(() => { if (!destroyed) { try { hls.startLoad(); } catch (_e) {} } }, wait);
+            }
+          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            if (mediaTries++ < 4) { try { hls.recoverMediaError(); } catch (_e) {} }
+          }
+          // Diğer ölümcül türler toparlanamaz; döngüye sokmadan bırak.
+        });
+
       } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
         // Safari gibi yerel HLS desteği olan tarayıcılar için
         video.src = streamUrl;
@@ -267,6 +289,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     }
 
     return () => {
+      destroyed = true;
       if (hls) {
         hls.destroy();
       }
