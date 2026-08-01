@@ -153,8 +153,8 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
   // susmasını engeller. Ref üzerinden → prop kimliği değişse de effect çalkalanmaz.
   liveCbRef.current = onLiveStateChange;
   useEffect(() => {
-    if (liveCbRef.current) liveCbRef.current(isLiveNow);
-  }, [isLiveNow]);
+    if (liveCbRef.current) liveCbRef.current(effectiveStatus);
+  }, [effectiveStatus]);
 
   useEffect(() => {
     let hls;

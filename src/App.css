@@ -772,6 +772,45 @@ body, html, #root {
   .fs-nav-arrow { display: none; }
 }
 
+/* Sadece-canlıyken (live_only) kanal kapalıyken: hücre YİNE DOM'da (arka planda
+   yoklamaya devam eder) ama tamamen gizlenir → ızgarada yer kaplamaz, düzen görünür
+   yayınlara göre kurulur. Yayına girince JS bu sınıfı kaldırır, hücre belirir. */
+.video-cell.cell-hidden { display: none !important; }
+
+/* Sağ-alt toast bildirimleri (yayın başladı / sona erdi / şu an yayında değil).
+   <main> içinde render edilir → tam ekranda (top-layer) da görünür. z-index solo
+   hücrenin (2147483000) üstünde. */
+.toast-stack {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 2147483002;
+  pointer-events: none;
+  max-width: min(360px, 90vw);
+}
+.toast {
+  padding: 11px 15px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(18, 22, 26, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 3px solid var(--accent-color, #1d9bf0);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  animation: toastIn 0.25s ease;
+}
+.toast--live    { border-left-color: #f4212e; }  /* yayın başladı */
+.toast--ended   { border-left-color: #8a97a3; }  /* yayın sona erdi */
+.toast--offline { border-left-color: #d9a441; }  /* şu an yayında değil */
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
 /* YouTube tıklama kalkanı: iframe'in üzerinde şeffaf katman → oynatıcı arayüzü
    tıklamayla açılmaz, website (HLS) yayınları gibi pasif durur. */
 .yt-click-guard {

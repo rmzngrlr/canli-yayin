@@ -27,7 +27,10 @@ function Dashboard() {
   // yayında değilken false). Ref'te tutulur → bildirim re-render tetiklemez.
   // Amaç: yayında olmayan bir hücreye odaklanınca sesin oraya atanıp (tek-ses
   // modeli) tüm duvarın sessize düşmesini engellemek.
-  const liveStateRef = useRef({});
+  const liveStateRef = useRef({});           // id → 'resolving'|'live'|'offline'|'error' (senkron okumalar)
+  const addedRef = useRef(new Set());        // kullanıcının BU oturumda eklediği id'ler (ekleme toast'ı için)
+  const [liveStatuses, setLiveStatuses] = useState({}); // aynı bilgi, render için (reaktif)
+  const [toasts, setToasts] = useState([]);  // sağ-alt bildirim baloncukları
 
   // Yayın listesini optimistic olarak UI'ya yazar + DB'ye kalıcılaştırır.
   const saveStreamsToDB = async (newStreams) => {
@@ -148,6 +151,7 @@ function Dashboard() {
   const addStream = (id, name, url, type = 'youtube', slug) => {
     const current = streamsRef.current;
     if (!current.find(s => s.id === id)) {
+      addedRef.current.add(id); // sadece-canlıyken kanal kapalıysa "şu an yayında değil" toast'ı için
       const newStreams = [...current, {
         id,
         name: name || `Kanal ${current.length + 1}`,
@@ -211,7 +215,7 @@ function Dashboard() {
     setFocusedStreamId(willFocus ? id : null);
     // Yayında olmayan hücreye ses atama (yoksa tüm duvar susar, sebebi de belli
     // olmaz). Bilinmiyorsa (undefined) atarız — HLS/normal hücreler bildirmez.
-    if (willFocus && liveStateRef.current[id] !== false) setAudioStreamId(id);
+    if (willFocus && liveStateRef.current[id] !== 'offline') setAudioStreamId(id);
   };
 
   // --- TAM EKRAN: TEK-HOST modeli ---
@@ -242,7 +246,7 @@ function Dashboard() {
     // Tam ekranda ses solo yayını izler: yayındaysa ona ver, KAPALIYSA sustur
     // (null). Izgaradaki toggleFocus'tan farklı — orada duvarı susturmamak için
     // kapalıya dokunulmaz; burada ise yalnız solo görünür, önceki ses sızmamalı.
-    setAudioStreamId(liveStateRef.current[id] === false ? null : id);
+    setAudioStreamId(liveStateRef.current[id] === 'offline' ? null : id);
     const req = host.requestFullscreen || host.webkitRequestFullscreen;
     if (req) Promise.resolve(req.call(host)).catch(() => setSolo(null));
   };
@@ -260,7 +264,7 @@ function Dashboard() {
     setSolo(target.id);
     // Tam ekranda ses solo yayını izler: kapalı yayına gelince SUSTUR (null) →
     // önceki yayının sesi devam etmesin. (Izgara odağı eski davranışını korur.)
-    setAudioStreamId(liveStateRef.current[target.id] === false ? null : target.id);
+    setAudioStreamId(liveStateRef.current[target.id] === 'offline' ? null : target.id);
   };
 
   // Klavye okları + tam ekran çıkışında solo temizliği. Tek sefer bağlanır; güncel
@@ -287,6 +291,51 @@ function Dashboard() {
       document.removeEventListener('webkitfullscreenchange', onFsChange);
     };
   }, []);
+
+  // Sağ-alt toast: birkaç saniye görünür, otomatik kapanır.
+  const pushToast = (text, kind) => {
+    const tid = Date.now() + Math.random();
+    setToasts((list) => [...list, { id: tid, text, kind }]);
+    setTimeout(() => setToasts((list) => list.filter((t) => t.id !== tid)), 4200);
+  };
+
+  // Bir yayının canlılık durumu değişince (StreamPlayer bildirir):
+  // - durum haritasını güncelle (ref = senkron, state = render),
+  // - GEÇİŞLERDE toast: offline→live "yayın başladı", live→offline "yayın sona erdi",
+  //   yeni eklenen bir kanal offline'a düşünce "şu an yayında değil",
+  // - gizlenen (offline) kanal odaklı/sesli/tam-ekran-solo ise onu bırak.
+  // Not: 'offline' durumu YALNIZ sadece-canlıyken (live_only) kanallarda oluşur;
+  // 7/24 kanallar hiç offline olmaz → bu mantık doğal olarak yalnız AA/ANKA'ya işler.
+  const handleLiveStatus = (id, status) => {
+    const prev = liveStateRef.current[id];
+    liveStateRef.current[id] = status;
+    setLiveStatuses((m) => (m[id] === status ? m : { ...m, [id]: status }));
+    if (prev === status) return;
+    const name = (streamsRef.current.find((s) => s.id === id) || {}).name || 'Yayın';
+    if (status === 'live') {
+      if (prev === 'offline') pushToast(`🔴 ${name} — yayın başladı`, 'live');
+      addedRef.current.delete(id);
+    } else if (status === 'offline') {
+      if (prev === 'live') pushToast(`${name} — yayın sona erdi`, 'ended');
+      else if (addedRef.current.has(id)) pushToast(`${name} — şu an yayında değil`, 'offline');
+      addedRef.current.delete(id);
+      // Gizlenen kanal odaklı/sesli/solo ise bırak: boş büyük ekran / kör ses / boş
+      // tam ekran olmasın.
+      if (focusedStreamId === id) setFocusedStreamId(null);
+      setAudioStreamId((a) => (a === id ? null : a));
+      if (fsSoloRef.current === id) {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+      }
+    }
+  };
+
+  // Görünür = offline OLMAYAN yayınlar. Düzen (ızgara boyutu, odak, focus2row) BUNA
+  // göre hesaplanır. Offline yayınlar YİNE render edilir ama .cell-hidden (display:none)
+  // ile gizlenir → bileşen ayakta kalır, arka planda yoklamaya devam eder; yayına girince
+  // kendiliğinden belirir (remount YOK → salınım/yeniden-yükleme yok). isHidden ile işaret.
+  const visibleStreams = streams.filter((s) => liveStatuses[s.id] !== 'offline');
+  const isHidden = (id) => liveStatuses[id] === 'offline';
 
   // Responsive Layout Logic
   const [containerSize, setContainerSize] = useState({ width: window.innerWidth, height: window.innerHeight });
@@ -320,7 +369,7 @@ function Dashboard() {
   // büyütülen kutu 2x2 sol üstte + sağında 2x2 dört küçük SABİT kalır; kalanlar
   // altta 2 satırlık yatay-kaydırmalı şeride akar (fazlalıklar sağa taşıp kaydırılır).
   // <=13 yayında mevcut auto-grid zaten istenen görünümü (4 sütun) veriyor.
-  const isFocus2Row = !isMobilePortrait && !isPortrait && !!focusedStreamId && streams.length >= 14;
+  const isFocus2Row = !isMobilePortrait && !isPortrait && !!focusedStreamId && visibleStreams.length >= 14;
 
   // Grid Calculation
   const calculateGridDims = (count, hasFocus) => {
@@ -370,7 +419,7 @@ function Dashboard() {
     return { cols, rows };
   };
 
-  const { cols, rows } = calculateGridDims(streams.length, !!focusedStreamId);
+  const { cols, rows } = calculateGridDims(visibleStreams.length, !!focusedStreamId);
 
   const screenRatio = availableWidth / availableHeight;
   const gridRatio = (cols * 16) / (rows * 9);
@@ -402,7 +451,7 @@ function Dashboard() {
     width: (16 / 9) > screenRatio ? '100%' : 'auto',
     height: (16 / 9) > screenRatio ? 'auto' : '100%',
   };
-  const unfocusedStreams = streams.filter((s) => s.id !== focusedStreamId);
+  const unfocusedStreams = visibleStreams.filter((s) => s.id !== focusedStreamId);
   const focus2BottomStreams = unfocusedStreams.slice(4);   // alt şerit (kaydırmalı)
   // Odak modu (focus2row) hücre yerleşimi için her odaksız yayının liste-sırası
   // (rütbe 0..). Rütbe 0-3 → sağ 2x2 (sabit); 4+ → alt yatay şerit. Bu rütbeyle
@@ -455,18 +504,18 @@ function Dashboard() {
         ref={mainRef}
         className={`video-layout-container ${isPanelOpen ? 'panel-open' : ''} ${isPortraitFocusMode ? 'portrait-focus-mode-parent' : ''} ${isMobilePortrait ? 'mobile-portrait-parent' : ''} ${isDesktopPortraitUnfocused ? 'desktop-portrait-unfocused-parent' : ''}`}
       >
-        {streams.length === 0 && (
+        {visibleStreams.length === 0 && (
           <div className="empty-state">
             <h2>Sinyal Yok</h2>
             <p>Lütfen menüden yeni bir yayın ekleyin.</p>
           </div>
         )}
 
-        {streams.length > 0 && isPortraitFocusMode ? (
+        {visibleStreams.length > 0 && isPortraitFocusMode ? (
           // In Portrait Focus Mode, split the focused video and the rest
           <>
             {/* Top Fixed Video */}
-            {streams.filter(s => s.id === focusedStreamId).map((stream) => (
+            {visibleStreams.filter(s => s.id === focusedStreamId).map((stream) => (
               <div key={stream.id} className="video-cell focused-top">
                 <div className="video-content">
                   <StreamPlayer
@@ -479,7 +528,7 @@ function Dashboard() {
                     isAudioOn={audioStreamId === stream.id}
                     onToggleAudio={() => toggleAudio(stream.id)}
                     onRequestAudio={() => setAudioStreamId(stream.id)}
-                    onLiveStateChange={(live) => { liveStateRef.current[stream.id] = live; }}
+                    onLiveStateChange={(status) => handleLiveStatus(stream.id, status)}
                     onFullscreenNav={fullscreenNav}
                     isSolo={fsSoloId === stream.id}
                     onToggleFullscreen={() => toggleFullscreen(stream.id)}
@@ -488,10 +537,11 @@ function Dashboard() {
               </div>
             ))}
 
-            {/* Bottom Scrollable Area for smaller videos */}
+            {/* Bottom Scrollable Area for smaller videos. Offline kanallar burada da
+                render edilir (yoklama sürsün) ama .cell-hidden ile gizlenir. */}
             <div className="scrollable-grid-container">
               {streams.filter(s => s.id !== focusedStreamId).map((stream) => (
-                <div key={stream.id} className="video-cell">
+                <div key={stream.id} className={`video-cell ${isHidden(stream.id) ? 'cell-hidden' : ''}`}>
                   <div className="video-content">
                     <StreamPlayer
                       streamKey={stream.id}
@@ -503,7 +553,7 @@ function Dashboard() {
                     isAudioOn={audioStreamId === stream.id}
                     onToggleAudio={() => toggleAudio(stream.id)}
                     onRequestAudio={() => setAudioStreamId(stream.id)}
-                    onLiveStateChange={(live) => { liveStateRef.current[stream.id] = live; }}
+                    onLiveStateChange={(status) => handleLiveStatus(stream.id, status)}
                     onFullscreenNav={fullscreenNav}
                     isSolo={fsSoloId === stream.id}
                     onToggleFullscreen={() => toggleFullscreen(stream.id)}
@@ -513,19 +563,26 @@ function Dashboard() {
               ))}
             </div>
           </>
-        ) : streams.length > 0 && (
+        ) : visibleStreams.length > 0 && (
           <div
             className={`auto-grid-container ${isFocus2Row ? 'focus2row-mode' : ''} ${isMobilePortrait ? 'mobile-portrait-mode' : ''} ${isDesktopPortraitUnfocused ? 'desktop-portrait-unfocused-mode' : ''}`}
             style={isFocus2Row ? focus2Style : gridStyle}
           >
             {streams.map((stream) => {
-              // Mobil dikeyde kullanıcı odağı yok sayılır.
-              const isFocused = !isMobilePortrait && stream.id === focusedStreamId;
+              // Offline (sadece-canlıyken) kanal: YİNE render edilir ama .cell-hidden
+              // ile gizlenir (display:none) → bileşen ayakta kalır, arka planda yoklar
+              // ve yayına girince kendiliğinden belirir. Düzen görünür yayınlara göre
+              // hesaplandığından gizli hücre ızgarada yer kaplamaz.
+              const cellHidden = isHidden(stream.id);
+              // Mobil dikeyde kullanıcı odağı yok sayılır; gizli hücre de odaklı sayılmaz.
+              const isFocused = !isMobilePortrait && !cellHidden && stream.id === focusedStreamId;
 
               let cellClass = '';
-              let cellStyle;
+              let cellStyle = {};
 
-              if (isFocus2Row) {
+              if (cellHidden) {
+                cellClass = 'cell-hidden';
+              } else if (isFocus2Row) {
                 // Odak modu (>=14 yayın): TEK kapsayıcı. Büyük 2x2 + sağ 2x2 üst
                 // yarıda SABİT (position:sticky); kalanlar alt yarıda yatay-
                 // kaydırmalı. Yerleşim yalnız grid/CSS ile → hücreler DOM'da
@@ -573,7 +630,7 @@ function Dashboard() {
                       isAudioOn={audioStreamId === stream.id}
                       onToggleAudio={() => toggleAudio(stream.id)}
                       onRequestAudio={() => setAudioStreamId(stream.id)}
-                      onLiveStateChange={(live) => { liveStateRef.current[stream.id] = live; }}
+                      onLiveStateChange={(status) => handleLiveStatus(stream.id, status)}
                       onFullscreenNav={fullscreenNav}
                       isSolo={fsSoloId === stream.id}
                       onToggleFullscreen={() => toggleFullscreen(stream.id)}
@@ -587,6 +644,15 @@ function Dashboard() {
                 <ChevronsRight size={26} />
               </div>
             )}
+          </div>
+        )}
+
+        {/* Sağ-alt toast bildirimleri. <main> içinde → tam ekranda da (top-layer) görünür. */}
+        {toasts.length > 0 && (
+          <div className="toast-stack" aria-live="polite">
+            {toasts.map((t) => (
+              <div key={t.id} className={`toast toast--${t.kind}`}>{t.text}</div>
+            ))}
           </div>
         )}
       </main>
