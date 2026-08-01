@@ -708,18 +708,31 @@ body, html, #root {
 /* TEK-HOST tam ekran: <main> (.video-layout-container) BİR KEZ tam ekran olur;
    içindeki SOLO yayın (.stream-player-container.fs-solo) ekranı kaplar. Önceki/
    sonraki yayına geçiş sadece .fs-solo'yu değiştirir → requestFullscreen tekrar
-   çağrılmaz, tam ekran YIĞINI oluşmaz (eski hata buydu). Solo hücre position:fixed
-   ile ekranı kaplar (ata overflow/sticky'den etkilenmez). */
+   çağrılmaz, tam ekran YIĞINI oluşmaz. */
 .video-layout-container:fullscreen,
 .video-layout-container:-webkit-full-screen {
   width: 100vw;
   height: 100vh;
   background: #000;
+  /* KRİTİK: host tam ekranda içeriği KIRPMASIN. Base .video-layout-container
+     overflow:hidden; tam ekran (top-layer) bağlamında bu, position:fixed olan
+     solo hücreyi kırpıyordu → solo tüm ekranı kaplayamıyor, arkadaki ızgara
+     görünüyordu. overflow:visible bunu düzeltir. */
+  overflow: visible;
+}
+/* Tam ekranda SOLO dışındaki hücreleri gizle — solo tam kaplamasa bile arkada
+   ızgara görünmesin (garanti). Media hâlâ oynar (visibility:hidden duraklatmaz),
+   böylece geçiş anında olur. :has → solo'yu İÇEREN hücre görünür kalır. */
+.video-layout-container:fullscreen .video-cell:not(:has(.stream-player-container.fs-solo)),
+.video-layout-container:-webkit-full-screen .video-cell:not(:has(.stream-player-container.fs-solo)) {
+  visibility: hidden;
 }
 .video-layout-container:fullscreen .stream-player-container.fs-solo,
 .video-layout-container:-webkit-full-screen .stream-player-container.fs-solo {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100vh;
   z-index: 2147483000;
 }
 /* Solo videoyu kırpmadan sığdır (ızgarada object-fit:cover inline; !important yener). */
