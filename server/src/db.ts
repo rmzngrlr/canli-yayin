@@ -111,6 +111,9 @@ export const getDb = async () => {
         // ANKA Haber Ajansı: AA gibi 7/24 DEĞİL — etkinlik bazlı canlıya girer. live_only=1.
         // Kanal id'si Wikidata (P2397) + resmî X hesabı (@ankahaberajans) ile doğrulandı.
         ['anka-haber-ajansi', 'ANKA Haber Ajansı', 'youtube', null, 'UCO9AQtN33IP53uiImJ_59OQ', 1],
+        // Erkek Adam TV = Kurtlar Vadisi Pusu (@KurtlarVadisi) 7/24 kesintisiz canlı
+        // (bölüm tekrarı akışı) → normal kanal, live_only=0. Kanal id'sinden çözülür.
+        ['erkek-adam-tv', 'Erkek Adam TV', 'youtube', null, 'UCz1UfNp9VFp9R1HEFn5PY5A', 0],
     ];
     for (let i = 0; i < presetDefaults.length; i++) {
         const [slug, name, type, url, channelId, liveOnly] = presetDefaults[i];

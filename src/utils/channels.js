@@ -34,6 +34,7 @@ export const PRESET_CHANNELS = [
   // sunucuda (preset_channels.live_only) tutulur; yayında değilken hücre "kapalı" gösterir.
   { slug: 'anadolu-ajansi', name: 'Anadolu Ajansı', type: 'youtube', channelId: 'UCVbZYhcirOke2vipxs4lT2w' },
   { slug: 'anka-haber-ajansi', name: 'ANKA Haber Ajansı', type: 'youtube', channelId: 'UCO9AQtN33IP53uiImJ_59OQ' },
+  { slug: 'erkek-adam-tv', name: 'Erkek Adam TV', type: 'youtube', channelId: 'UCz1UfNp9VFp9R1HEFn5PY5A' },
 ];
 
 // Preset'i uygulamanın sakladığı yayın nesnesine dönüştürür ({id, name, type, url, slug}).
