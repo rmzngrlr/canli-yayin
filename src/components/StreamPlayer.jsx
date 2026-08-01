@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Maximize2, Minimize2, Volume2, VolumeX, Expand, Shrink } from 'lucide-react';
+import { Maximize2, Minimize2, Volume2, VolumeX, Expand, Shrink, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getEmbedUrl } from '../utils/stream';
 import Hls from 'hls.js';
 
@@ -24,7 +24,7 @@ const getYoutubeChannelId = (url) => {
   return m ? m[1] : null;
 };
 
-const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onRequestAudio, onLiveStateChange }) => {
+const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onRequestAudio, onLiveStateChange, onFullscreenNav }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [liveVideoId, setLiveVideoId] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -37,6 +37,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
   const containerRef = useRef(null);
   const pollRef = useRef(null);
   const liveCbRef = useRef(null);
+  const touchRef = useRef(null);
 
   // Tam ekran bu tarayıcıda destekleniyor mu (iPhone'da <div> tam ekranı yok →
   // buton gizlenir, ölü buton olmasın).
@@ -375,12 +376,37 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     }
   };
 
+  // Tam ekranda dokunmatik gezinme: kapsayıcı üzerinde belirgin YATAY kaydırma
+  // (ekran genişliğinin ~%40'ı, dikeyden baskın) → önceki/sonraki yayına geç.
+  // Sola kaydır (parmak sağ→sol) = sonraki; sağa kaydır = önceki (karusel gibi).
+  const onTouchStart = (e) => {
+    if (!isFullscreen) return;
+    const t = e.touches && e.touches[0];
+    touchRef.current = t ? { x: t.clientX, y: t.clientY } : null;
+  };
+  const onTouchEnd = (e) => {
+    const start = touchRef.current;
+    touchRef.current = null;
+    if (!start || !isFullscreen || !onFullscreenNav) return;
+    const t = e.changedTouches && e.changedTouches[0];
+    if (!t) return;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    const w = (typeof window !== 'undefined' && window.innerWidth) || 1;
+    if (Math.abs(dx) > 0.4 * w && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      onFullscreenNav(dx < 0 ? 'next' : 'prev');
+    }
+  };
+
   if (!streamKey) return null;
 
   return (
     <div
       className="stream-player-container"
       ref={containerRef}
+      data-fs-id={streamKey}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
@@ -457,6 +483,30 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
         <div className="audio-on-indicator" title="Sesi açık">
           <Volume2 size={13} />
         </div>
+      )}
+
+      {/* Tam ekran gezinme okları: yalnız TAM EKRANDA ve fare-destekli cihazda
+          (CSS @media hover). Normalde gizli; kenara fare gelince belirir. Tıklama
+          → önceki/sonraki yayına TAM EKRAN geçilir (Dashboard.onFullscreenNav). */}
+      {isFullscreen && onFullscreenNav && (
+        <>
+          <button
+            type="button"
+            className="fs-nav-arrow fs-nav-left"
+            aria-label="Önceki yayın"
+            onClick={(e) => { e.stopPropagation(); onFullscreenNav('prev'); }}
+          >
+            <ChevronLeft size={44} />
+          </button>
+          <button
+            type="button"
+            className="fs-nav-arrow fs-nav-right"
+            aria-label="Sonraki yayın"
+            onClick={(e) => { e.stopPropagation(); onFullscreenNav('next'); }}
+          >
+            <ChevronRight size={44} />
+          </button>
+        </>
       )}
 
       {/* Overlay Label + kontroller (hover'da görünür; tam ekranda hep görünür ki

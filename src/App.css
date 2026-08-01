@@ -724,6 +724,37 @@ body, html, #root {
   opacity: 1;
 }
 
+/* Tam ekran gezinme okları (önceki/sonraki yayın). Yalnız tam ekran hücrede
+   render edilir (StreamPlayer JSX). Normalde GİZLİ; fare o kenara gelince belirir.
+   top:56px → üstteki kontrol çubuğunun (ses/odak/çıkış) altında başlar ki o
+   düğmeleri gölgelemesin (opacity:0 eleman bile tıklamayı yakalar). */
+.fs-nav-arrow {
+  position: absolute;
+  top: 56px;
+  bottom: 0;
+  width: 92px;
+  display: flex;
+  align-items: center;
+  border: none;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  z-index: 6;                 /* overlay(3) ve tıklama kalkanı(1) üstünde */
+  opacity: 0;
+  transition: opacity 0.2s;
+  padding: 0 10px;
+}
+.fs-nav-arrow > svg { filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.85)); }
+.fs-nav-left  { left: 0;  justify-content: flex-start; background: linear-gradient(to right, rgba(0, 0, 0, 0.5), transparent); }
+.fs-nav-right { right: 0; justify-content: flex-end;   background: linear-gradient(to left,  rgba(0, 0, 0, 0.5), transparent); }
+.fs-nav-arrow:hover { opacity: 1; }
+
+/* Dokunmatik (hover yok) cihazlarda okları hiç gösterme — geçiş kenardan kenara
+   SWIPE ile yapılır; görünmez kenar düğmeleri yanlışlıkla tıklanmasın. */
+@media (hover: none) {
+  .fs-nav-arrow { display: none; }
+}
+
 /* YouTube tıklama kalkanı: iframe'in üzerinde şeffaf katman → oynatıcı arayüzü
    tıklamayla açılmaz, website (HLS) yayınları gibi pasif durur. */
 .yt-click-guard {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Menu, X, ChevronsRight } from 'lucide-react';
 import StreamPlayer from '../components/StreamPlayer';
@@ -214,6 +214,47 @@ function Dashboard() {
     if (willFocus && liveStateRef.current[id] !== false) setAudioStreamId(id);
   };
 
+  // Tam ekranda önceki/sonraki yayına geç (kenar okları / dokunmatik swipe / klavye
+  // ←→). O an tam ekran olan hücreyi data-fs-id'den bulur, listede komşu yayının
+  // kapsayıcısını tam ekran yapar. O hücre ZATEN mount ve oynuyor → kesintisiz,
+  // yeniden yükleme yok, zero-remount korunur. Ses de (yayındaysa) yeni yayına gider.
+  // Döngüsel: son↔ilk sarar.
+  const fullscreenNav = useCallback((dir) => {
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!fsEl || !fsEl.getAttribute) return;
+    const curId = fsEl.getAttribute('data-fs-id');
+    if (!curId) return;
+    const list = streamsRef.current || [];
+    if (list.length < 2) return;
+    const idx = list.findIndex((s) => s.id === curId);
+    if (idx < 0) return;
+    const step = dir === 'next' ? 1 : -1;
+    const target = list[(idx + step + list.length) % list.length];
+    let el = null;
+    document.querySelectorAll('[data-fs-id]').forEach((n) => {
+      if (n.getAttribute('data-fs-id') === target.id) el = n;
+    });
+    if (!el) return;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) {
+      Promise.resolve(req.call(el)).catch(() => {});
+      if (liveStateRef.current[target.id] !== false) setAudioStreamId(target.id);
+    }
+  }, []);
+
+  // Klavye okları: yalnız bir hücre tam ekranken ←/→ ile geçiş (masaüstü). Tek dinleyici.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!fsEl || !fsEl.getAttribute || !fsEl.getAttribute('data-fs-id')) return;
+      e.preventDefault();
+      fullscreenNav(e.key === 'ArrowRight' ? 'next' : 'prev');
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [fullscreenNav]);
+
   // Responsive Layout Logic
   const [containerSize, setContainerSize] = useState({ width: window.innerWidth, height: window.innerHeight });
 
@@ -405,6 +446,7 @@ function Dashboard() {
                     onToggleAudio={() => toggleAudio(stream.id)}
                     onRequestAudio={() => setAudioStreamId(stream.id)}
                     onLiveStateChange={(live) => { liveStateRef.current[stream.id] = live; }}
+                    onFullscreenNav={fullscreenNav}
                   />
                 </div>
               </div>
@@ -426,6 +468,7 @@ function Dashboard() {
                     onToggleAudio={() => toggleAudio(stream.id)}
                     onRequestAudio={() => setAudioStreamId(stream.id)}
                     onLiveStateChange={(live) => { liveStateRef.current[stream.id] = live; }}
+                    onFullscreenNav={fullscreenNav}
                     />
                   </div>
                 </div>
@@ -493,6 +536,7 @@ function Dashboard() {
                       onToggleAudio={() => toggleAudio(stream.id)}
                       onRequestAudio={() => setAudioStreamId(stream.id)}
                       onLiveStateChange={(live) => { liveStateRef.current[stream.id] = live; }}
+                      onFullscreenNav={fullscreenNav}
                     />
                   </div>
                 </div>
