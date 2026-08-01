@@ -24,17 +24,15 @@ const getYoutubeChannelId = (url) => {
   return m ? m[1] : null;
 };
 
-const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onRequestAudio, onLiveStateChange, onFullscreenNav }) => {
+const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onLiveStateChange, onFullscreenNav, isSolo, onToggleFullscreen }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [liveVideoId, setLiveVideoId] = useState(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   // Kanal bazlı YouTube yayınının durumu: 'resolving' | 'live' | 'offline' | 'error'.
   // 'offline' = kanal şu an gerçekten yayında değil (backend live:false dedi).
   const [liveStatus, setLiveStatus] = useState('resolving');
   const [lastCheckAt, setLastCheckAt] = useState(null);
   const videoRef = useRef(null);
   const iframeRef = useRef(null);
-  const containerRef = useRef(null);
   const pollRef = useRef(null);
   const liveCbRef = useRef(null);
   const touchRef = useRef(null);
@@ -338,56 +336,24 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     return () => timers.forEach(clearTimeout);
   }, [youtubeVideoId, streamType]);
 
-  // Tam ekran durumunu olaya bağlı tut: Esc / F11 / başka hücre ya da uygulama
-  // tam ekranı devralınca ikon geri döner (tıklamaya değil, gerçek duruma bakar).
-  useEffect(() => {
-    const sync = () => {
-      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-      setIsFullscreen(fsEl === containerRef.current);
-    };
-    document.addEventListener('fullscreenchange', sync);
-    document.addEventListener('webkitfullscreenchange', sync);
-    sync();
-    return () => {
-      document.removeEventListener('fullscreenchange', sync);
-      document.removeEventListener('webkitfullscreenchange', sync);
-    };
-  }, []);
-
-  // Bu yayını tarayıcı tam ekranı yap / çık. Kapsayıcıyı (overlay + tıklama
-  // kalkanı dahil) tam ekran yaparız; ham iframe/video değil — böylece tam
-  // ekranda çıkış/ses/odak butonları erişilebilir kalır.
-  const toggleBrowserFs = (e) => {
-    e.stopPropagation(); // odak/tıklama-kalkanına gitmesin
-    const el = containerRef.current;
-    if (!el) return;
-    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-    if (fsEl === el) {
-      const exit = document.exitFullscreen || document.webkitExitFullscreen;
-      if (exit) Promise.resolve(exit.call(document)).catch(() => {});
-    } else {
-      const req = el.requestFullscreen || el.webkitRequestFullscreen;
-      if (req) {
-        Promise.resolve(req.call(el)).catch(() => {});
-        // Tam ekran → ses de bu yayına gitsin. Ama yayın kapalıysa ATAMA: sesi
-        // ölü bir hücreye vermek tüm duvarı sessize alırdı (tek-ses modeli).
-        if (isLiveNow && onRequestAudio) onRequestAudio();
-      }
-    }
-  };
+  // TAM EKRAN artık TEK-HOST modeli: Dashboard <main>'i bir kez tam ekran yapar,
+  // hangi yayının ekranı kaplayacağını CSS ile (isSolo → .fs-solo) belirler.
+  // Böylece geçişte requestFullscreen TEKRAR çağrılmaz → tam ekran YIĞINI oluşmaz
+  // (eski hata: her geçişte üst üste tam ekran açılıyordu). Bu bileşen sadece
+  // "solo muyum" (isSolo) bilgisini alır ve düğme/ok/swipe'ı ona göre gösterir.
 
   // Tam ekranda dokunmatik gezinme: kapsayıcı üzerinde belirgin YATAY kaydırma
   // (ekran genişliğinin ~%40'ı, dikeyden baskın) → önceki/sonraki yayına geç.
   // Sola kaydır (parmak sağ→sol) = sonraki; sağa kaydır = önceki (karusel gibi).
   const onTouchStart = (e) => {
-    if (!isFullscreen) return;
+    if (!isSolo) return;
     const t = e.touches && e.touches[0];
     touchRef.current = t ? { x: t.clientX, y: t.clientY } : null;
   };
   const onTouchEnd = (e) => {
     const start = touchRef.current;
     touchRef.current = null;
-    if (!start || !isFullscreen || !onFullscreenNav) return;
+    if (!start || !isSolo || !onFullscreenNav) return;
     const t = e.changedTouches && e.changedTouches[0];
     if (!t) return;
     const dx = t.clientX - start.x;
@@ -402,9 +368,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
 
   return (
     <div
-      className="stream-player-container"
-      ref={containerRef}
-      data-fs-id={streamKey}
+      className={`stream-player-container ${isSolo ? 'fs-solo' : ''}`}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
       onMouseEnter={() => setIsHovered(true)}
@@ -488,7 +452,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
       {/* Tam ekran gezinme okları: yalnız TAM EKRANDA ve fare-destekli cihazda
           (CSS @media hover). Normalde gizli; kenara fare gelince belirir. Tıklama
           → önceki/sonraki yayına TAM EKRAN geçilir (Dashboard.onFullscreenNav). */}
-      {isFullscreen && onFullscreenNav && (
+      {isSolo && onFullscreenNav && (
         <>
           <button
             type="button"
@@ -512,7 +476,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
       {/* Overlay Label + kontroller (hover'da görünür; tam ekranda hep görünür ki
           çıkış/ses/odak butonlarına erişilebilsin — tam ekranda hover güvenilmez). */}
       <div
-        className={`player-overlay ${isHovered || isFullscreen ? 'visible' : ''}`}
+        className={`player-overlay ${isHovered || isSolo ? 'visible' : ''}`}
         style={{
           position: 'absolute',
           top: 0,
@@ -523,7 +487,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          opacity: isHovered || isFullscreen ? 1 : 0,
+          opacity: isHovered || isSolo ? 1 : 0,
           transition: 'opacity 0.2s',
           pointerEvents: 'none',
           zIndex: 3,
@@ -557,13 +521,13 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
             </button>
           )}
 
-          {canFullscreen && (
+          {canFullscreen && onToggleFullscreen && (
             <button
-              onClick={toggleBrowserFs}
-              className={`player-icon-btn ${isFullscreen ? 'active' : ''}`}
-              title={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran'}
+              onClick={(e) => { e.stopPropagation(); onToggleFullscreen(); }}
+              className={`player-icon-btn ${isSolo ? 'active' : ''}`}
+              title={isSolo ? 'Tam ekrandan çık' : 'Tam ekran'}
             >
-              {isFullscreen ? <Shrink size={18} /> : <Expand size={18} />}
+              {isSolo ? <Shrink size={18} /> : <Expand size={18} />}
             </button>
           )}
         </div>

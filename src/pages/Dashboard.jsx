@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Menu, X, ChevronsRight } from 'lucide-react';
 import StreamPlayer from '../components/StreamPlayer';
@@ -214,46 +214,74 @@ function Dashboard() {
     if (willFocus && liveStateRef.current[id] !== false) setAudioStreamId(id);
   };
 
-  // Tam ekranda önceki/sonraki yayına geç (kenar okları / dokunmatik swipe / klavye
-  // ←→). O an tam ekran olan hücreyi data-fs-id'den bulur, listede komşu yayının
-  // kapsayıcısını tam ekran yapar. O hücre ZATEN mount ve oynuyor → kesintisiz,
-  // yeniden yükleme yok, zero-remount korunur. Ses de (yayındaysa) yeni yayına gider.
-  // Döngüsel: son↔ilk sarar.
-  const fullscreenNav = useCallback((dir) => {
+  // --- TAM EKRAN: TEK-HOST modeli ---
+  // ESKİ HATA: her geçişte hedef hücreye requestFullscreen çağrılıyordu; tarayıcı
+  // tam ekranı DEĞİŞTİRMEZ, YIĞAR (stack) → üst üste tam ekranlar birikiyordu ve
+  // Esc'le tek tek kapanıyordu. DOĞRUSU: <main> (tüm hücrelerin sabit atası) BİR
+  // KEZ tam ekran yapılır; hangi yayının kaplayacağı fsSoloId ile CSS'te (.fs-solo)
+  // belirlenir. Geçiş = yalnız fsSoloId'yi değiştirmek → requestFullscreen tekrar
+  // YOK, yığın YOK, titreme YOK; hedef hücre zaten mount+oynuyor → kesintisiz,
+  // zero-remount korunur. Ses (yayındaysa) solo yayına gider.
+  const mainRef = useRef(null);
+  const [fsSoloId, setFsSoloId] = useState(null);
+  const fsSoloRef = useRef(null);
+  const setSolo = (v) => { fsSoloRef.current = v; setFsSoloId(v); };
+
+  // Tam ekran düğmesi: değilse gir (host'u tam ekran yap + bu yayını solo yap),
+  // tam ekrandaysa çık (fsSoloId, fullscreenchange ile temizlenir).
+  const toggleFullscreen = (id) => {
     const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-    if (!fsEl || !fsEl.getAttribute) return;
-    const curId = fsEl.getAttribute('data-fs-id');
-    if (!curId) return;
+    if (fsEl) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+      return;
+    }
+    const host = mainRef.current;
+    if (!host) return;
+    setSolo(id);
+    if (liveStateRef.current[id] !== false) setAudioStreamId(id);
+    const req = host.requestFullscreen || host.webkitRequestFullscreen;
+    if (req) Promise.resolve(req.call(host)).catch(() => setSolo(null));
+  };
+
+  // Önceki/sonraki solo yayına geç (ok / swipe / klavye). SADECE fsSoloId değişir →
+  // requestFullscreen çağrılmaz (yığın olmaz). Döngüsel: son↔ilk sarar.
+  const fullscreenNav = (dir) => {
+    const curId = fsSoloRef.current;
+    if (curId == null) return;
     const list = streamsRef.current || [];
     if (list.length < 2) return;
     const idx = list.findIndex((s) => s.id === curId);
     if (idx < 0) return;
-    const step = dir === 'next' ? 1 : -1;
-    const target = list[(idx + step + list.length) % list.length];
-    let el = null;
-    document.querySelectorAll('[data-fs-id]').forEach((n) => {
-      if (n.getAttribute('data-fs-id') === target.id) el = n;
-    });
-    if (!el) return;
-    const req = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (req) {
-      Promise.resolve(req.call(el)).catch(() => {});
-      if (liveStateRef.current[target.id] !== false) setAudioStreamId(target.id);
-    }
-  }, []);
+    const target = list[(idx + (dir === 'next' ? 1 : -1) + list.length) % list.length];
+    setSolo(target.id);
+    if (liveStateRef.current[target.id] !== false) setAudioStreamId(target.id);
+  };
 
-  // Klavye okları: yalnız bir hücre tam ekranken ←/→ ile geçiş (masaüstü). Tek dinleyici.
+  // Klavye okları + tam ekran çıkışında solo temizliği. Tek sefer bağlanır; güncel
+  // nav fonksiyonunu ref'ten okur (stale closure yok).
+  const navRef = useRef(fullscreenNav);
+  navRef.current = fullscreenNav;
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-      if (!fsEl || !fsEl.getAttribute || !fsEl.getAttribute('data-fs-id')) return;
+      if (fsSoloRef.current == null) return;
       e.preventDefault();
-      fullscreenNav(e.key === 'ArrowRight' ? 'next' : 'prev');
+      navRef.current(e.key === 'ArrowRight' ? 'next' : 'prev');
+    };
+    const onFsChange = () => {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!fsEl) setSolo(null); // Esc/F11 ile çıkınca solo biter
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [fullscreenNav]);
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
+    };
+  }, []);
 
   // Responsive Layout Logic
   const [containerSize, setContainerSize] = useState({ width: window.innerWidth, height: window.innerHeight });
@@ -419,6 +447,7 @@ function Dashboard() {
       />
 
       <main
+        ref={mainRef}
         className={`video-layout-container ${isPanelOpen ? 'panel-open' : ''} ${isPortraitFocusMode ? 'portrait-focus-mode-parent' : ''} ${isMobilePortrait ? 'mobile-portrait-parent' : ''} ${isDesktopPortraitUnfocused ? 'desktop-portrait-unfocused-parent' : ''}`}
       >
         {streams.length === 0 && (
@@ -447,6 +476,8 @@ function Dashboard() {
                     onRequestAudio={() => setAudioStreamId(stream.id)}
                     onLiveStateChange={(live) => { liveStateRef.current[stream.id] = live; }}
                     onFullscreenNav={fullscreenNav}
+                    isSolo={fsSoloId === stream.id}
+                    onToggleFullscreen={() => toggleFullscreen(stream.id)}
                   />
                 </div>
               </div>
@@ -469,6 +500,8 @@ function Dashboard() {
                     onRequestAudio={() => setAudioStreamId(stream.id)}
                     onLiveStateChange={(live) => { liveStateRef.current[stream.id] = live; }}
                     onFullscreenNav={fullscreenNav}
+                    isSolo={fsSoloId === stream.id}
+                    onToggleFullscreen={() => toggleFullscreen(stream.id)}
                     />
                   </div>
                 </div>
@@ -537,6 +570,8 @@ function Dashboard() {
                       onRequestAudio={() => setAudioStreamId(stream.id)}
                       onLiveStateChange={(live) => { liveStateRef.current[stream.id] = live; }}
                       onFullscreenNav={fullscreenNav}
+                      isSolo={fsSoloId === stream.id}
+                      onToggleFullscreen={() => toggleFullscreen(stream.id)}
                     />
                   </div>
                 </div>
