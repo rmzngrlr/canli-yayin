@@ -239,7 +239,10 @@ function Dashboard() {
     const host = mainRef.current;
     if (!host) return;
     setSolo(id);
-    if (liveStateRef.current[id] !== false) setAudioStreamId(id);
+    // Tam ekranda ses solo yayını izler: yayındaysa ona ver, KAPALIYSA sustur
+    // (null). Izgaradaki toggleFocus'tan farklı — orada duvarı susturmamak için
+    // kapalıya dokunulmaz; burada ise yalnız solo görünür, önceki ses sızmamalı.
+    setAudioStreamId(liveStateRef.current[id] === false ? null : id);
     const req = host.requestFullscreen || host.webkitRequestFullscreen;
     if (req) Promise.resolve(req.call(host)).catch(() => setSolo(null));
   };
@@ -255,7 +258,9 @@ function Dashboard() {
     if (idx < 0) return;
     const target = list[(idx + (dir === 'next' ? 1 : -1) + list.length) % list.length];
     setSolo(target.id);
-    if (liveStateRef.current[target.id] !== false) setAudioStreamId(target.id);
+    // Tam ekranda ses solo yayını izler: kapalı yayına gelince SUSTUR (null) →
+    // önceki yayının sesi devam etmesin. (Izgara odağı eski davranışını korur.)
+    setAudioStreamId(liveStateRef.current[target.id] === false ? null : target.id);
   };
 
   // Klavye okları + tam ekran çıkışında solo temizliği. Tek sefer bağlanır; güncel
