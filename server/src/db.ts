@@ -108,6 +108,9 @@ export const getDb = async () => {
         // eski bir video canlıymış gibi oynatılmaz. Kanal id'si aa.com.tr'nin kendi
         // YouTube bağlantısından çapraz doğrulandı.
         ['anadolu-ajansi', 'Anadolu Ajansı', 'youtube', null, 'UCVbZYhcirOke2vipxs4lT2w', 1],
+        // ANKA Haber Ajansı: AA gibi 7/24 DEĞİL — etkinlik bazlı canlıya girer. live_only=1.
+        // Kanal id'si Wikidata (P2397) + resmî X hesabı (@ankahaberajans) ile doğrulandı.
+        ['anka-haber-ajansi', 'ANKA Haber Ajansı', 'youtube', null, 'UCO9AQtN33IP53uiImJ_59OQ', 1],
     ];
     for (let i = 0; i < presetDefaults.length; i++) {
         const [slug, name, type, url, channelId, liveOnly] = presetDefaults[i];

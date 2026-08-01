@@ -33,6 +33,7 @@ export const PRESET_CHANNELS = [
   // 7/24 DEĞİL: sadece ara sıra canlıya girer. "Sadece canlıyken göster" bayrağı
   // sunucuda (preset_channels.live_only) tutulur; yayında değilken hücre "kapalı" gösterir.
   { slug: 'anadolu-ajansi', name: 'Anadolu Ajansı', type: 'youtube', channelId: 'UCVbZYhcirOke2vipxs4lT2w' },
+  { slug: 'anka-haber-ajansi', name: 'ANKA Haber Ajansı', type: 'youtube', channelId: 'UCO9AQtN33IP53uiImJ_59OQ' },
 ];
 
 // Preset'i uygulamanın sakladığı yayın nesnesine dönüştürür ({id, name, type, url, slug}).
