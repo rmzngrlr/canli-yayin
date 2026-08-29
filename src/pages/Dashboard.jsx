@@ -207,6 +207,18 @@ function Dashboard() {
     setAudioStreamId(prev => prev === id ? null : id);
   };
 
+  // Global ses şiddeti (0-100). Tek-ses modelinde o an sesli olan yayına uygulanır.
+  // localStorage'da kalıcı. Sesli hücrenin overlay'indeki kaydırıcıdan ayarlanır.
+  const [volume, setVolume] = useState(() => {
+    const v = parseInt((typeof localStorage !== 'undefined' && localStorage.getItem('wall_volume')) || '100', 10);
+    return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 100;
+  });
+  const changeVolume = (v) => {
+    const nv = Math.min(100, Math.max(0, Math.round(v)));
+    setVolume(nv);
+    try { localStorage.setItem('wall_volume', String(nv)); } catch (_e) { /* özel pencere vb. */ }
+  };
+
   // Bir yayını büyütünce (odak) ses de ona gitsin. Küçültünce ses o (artık küçük)
   // hücrede KALIR — audioStreamId'ye dokunmayız; sadece küçültmek tüm duvarı
   // susturmaz. Kullanıcı hoparlör butonuyla sesi bağımsız değiştirebilir.
@@ -529,6 +541,8 @@ function Dashboard() {
                     onToggleAudio={() => toggleAudio(stream.id)}
                     onRequestAudio={() => setAudioStreamId(stream.id)}
                     onLiveStateChange={(status) => handleLiveStatus(stream.id, status)}
+                    volume={volume}
+                    onVolumeChange={changeVolume}
                     onFullscreenNav={fullscreenNav}
                     isSolo={fsSoloId === stream.id}
                     onToggleFullscreen={() => toggleFullscreen(stream.id)}
@@ -554,6 +568,8 @@ function Dashboard() {
                     onToggleAudio={() => toggleAudio(stream.id)}
                     onRequestAudio={() => setAudioStreamId(stream.id)}
                     onLiveStateChange={(status) => handleLiveStatus(stream.id, status)}
+                    volume={volume}
+                    onVolumeChange={changeVolume}
                     onFullscreenNav={fullscreenNav}
                     isSolo={fsSoloId === stream.id}
                     onToggleFullscreen={() => toggleFullscreen(stream.id)}
@@ -631,6 +647,8 @@ function Dashboard() {
                       onToggleAudio={() => toggleAudio(stream.id)}
                       onRequestAudio={() => setAudioStreamId(stream.id)}
                       onLiveStateChange={(status) => handleLiveStatus(stream.id, status)}
+                      volume={volume}
+                      onVolumeChange={changeVolume}
                       onFullscreenNav={fullscreenNav}
                       isSolo={fsSoloId === stream.id}
                       onToggleFullscreen={() => toggleFullscreen(stream.id)}

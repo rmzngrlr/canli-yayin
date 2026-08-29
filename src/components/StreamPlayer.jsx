@@ -24,7 +24,7 @@ const getYoutubeChannelId = (url) => {
   return m ? m[1] : null;
 };
 
-const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onLiveStateChange, onFullscreenNav, isSolo, onToggleFullscreen }) => {
+const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onLiveStateChange, onFullscreenNav, isSolo, onToggleFullscreen, volume = 100, onVolumeChange }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [liveVideoId, setLiveVideoId] = useState(null);
   // Kanal bazlı YouTube yayınının durumu: 'resolving' | 'live' | 'offline' | 'error'.
@@ -302,8 +302,9 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     if (streamType === 'hls' && videoRef.current) {
       // Tıklama bir kullanıcı hareketi olduğundan tarayıcı sesi açmaya izin verir.
       videoRef.current.muted = !isAudioOn;
+      videoRef.current.volume = Math.min(1, Math.max(0, (volume ?? 100) / 100)); // ses şiddeti (0-1)
     }
-  }, [isAudioOn, streamType, youtubeVideoId]);
+  }, [isAudioOn, streamType, youtubeVideoId, volume]);
 
   // YouTube sesi: enablejsapi'li iframe'e postMessage ile mute/unMute. iframe
   // henüz hazır değilse komut yok sayılır → kısa gecikmeyle bir kez daha dener.
@@ -314,13 +315,13 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
       if (w) w.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
     };
     const apply = () => {
-      if (isAudioOn) { cmd('unMute'); cmd('setVolume', [100]); }
+      if (isAudioOn) { cmd('unMute'); cmd('setVolume', [Math.min(100, Math.max(0, volume ?? 100))]); }
       else { cmd('mute'); }
     };
     apply();
     const t = setTimeout(apply, 600);
     return () => clearTimeout(t);
-  }, [isAudioOn, youtubeVideoId, streamType]);
+  }, [isAudioOn, youtubeVideoId, streamType, volume]);
 
   // Bazı YouTube canlıları (özellikle çok sayıda iframe varken) autoplay param'ına
   // rağmen "oynat" düğmesinde kalıyor. Oynatıcı hazır olur olmaz playVideo komutuyla
@@ -497,7 +498,24 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
           {label || streamKey}
         </div>
 
-        <div style={{ display: 'flex', gap: '6px' }}>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+          {/* Ses şiddeti kaydırıcısı: yalnız SESLİ hücrede görünür (global ses,
+              o an sesli olan yayına uygulanır). Sürüklerken odak/tam ekrana gitmesin. */}
+          {isAudioOn && onVolumeChange && (
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={volume}
+              onChange={(e) => onVolumeChange(Number(e.target.value))}
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              className="player-volume"
+              title="Ses şiddeti"
+              aria-label="Ses şiddeti"
+            />
+          )}
           {onToggleAudio && (
             <button
               onClick={(e) => { e.stopPropagation(); if (isLiveNow) onToggleAudio(); }}
