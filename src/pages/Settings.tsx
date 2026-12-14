@@ -127,12 +127,21 @@ const Settings: React.FC = () => {
         </div>
       </div>
 
-      <div className="settings-card">
-        <div className="card-header">
+      <header className="settings-pagehead">
+        <span className="settings-pagehead-icon">
           <SettingsIcon size={24} />
-          <h2>Hesap Ayarları</h2>
+        </span>
+        <div>
+          <h1>Hesap Ayarları</h1>
+          <p>
+            {isAdmin
+              ? 'Güvenlik, kullanıcılar ve hazır kanallar.'
+              : 'Güvenlik ve hesap ayarların.'}
+          </p>
         </div>
+      </header>
 
+      <div className="settings-card">
         {needsSetup && (
           <div className="auth-alert error">
             <AlertCircle size={18} />

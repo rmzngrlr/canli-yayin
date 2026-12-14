@@ -1198,18 +1198,37 @@ body, html, #root {
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
 }
 
-.card-header {
+/* Sayfa başlığı: kartın DIŞINDA (GörüntüX .hhead düzeni) — ikon + başlık + alt-başlık */
+.settings-pagehead {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 30px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--input-bg);
+  gap: 14px;
+  margin: 0 0 22px;
+  flex-shrink: 0;
 }
 
-.card-header h2 {
+.settings-pagehead-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--accent-glow);
+  color: var(--accent-color);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.settings-pagehead h1 {
   margin: 0;
-  font-size: 20px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.settings-pagehead p {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: 13.5px;
 }
 
 .settings-section {
@@ -1702,7 +1721,7 @@ body, html, #root {
   display: flex;
   gap: 22px;
   align-items: flex-start;
-  margin-top: 14px;
+  margin-top: 0; /* kart başlığı artık dışarıda; gövde kartın tepesinde */
 }
 .settings-tabs {
   display: flex;
@@ -1774,6 +1793,9 @@ body, html, #root {
 @media (max-width: 680px) {
   .settings-container { padding: 16px; }
   .settings-card { padding: 20px; }
+  .settings-pagehead { gap: 12px; margin-bottom: 18px; }
+  .settings-pagehead-icon { width: 40px; height: 40px; }
+  .settings-pagehead h1 { font-size: 21px; }
   .settings-tab-content .settings-form { grid-template-columns: 1fr; }
   .settings-body {
     flex-direction: column;
