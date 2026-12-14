@@ -1154,17 +1154,26 @@ body, html, #root {
   align-items: center;
 }
 
+/* Geri butonu: GörüntüX .hback — hap (pill) biçimli, çerçeveli */
 .back-link {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  padding: 7px 13px 7px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 99px;
+  background: var(--overlay-soft);
   color: var(--text-secondary);
   text-decoration: none;
-  transition: color 0.2s;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.15s ease;
 }
 
 .back-link:hover {
   color: var(--text-primary);
+  border-color: var(--accent-color);
+  background: var(--accent-glow);
 }
 
 .user-info {
@@ -1190,12 +1199,14 @@ body, html, #root {
   background-color: rgba(239, 68, 68, 0.2);
 }
 
+/* İçerik kartı: GörüntüX .hcard — çerçeveli cam kart; artık yalnız içeriği tutar
+   (sekme rayı grid'in sol kolonunda, kartın DIŞINDA). */
 .settings-card {
-  flex: 1 0 auto;               /* tam ekranı doldur; içerik uzarsa container kaydırır */
-  background-color: var(--surface-solid);
-  border-radius: 12px;
-  padding: 30px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  min-width: 0;                /* grid'in sağ kolonu (GörüntüX .hbody > .hcard) */
+  background: linear-gradient(var(--card-color), var(--card-color)), var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 22px 22px 20px;
 }
 
 /* Sayfa başlığı: kartın DIŞINDA (GörüntüX .hhead düzeni) — ikon + başlık + alt-başlık */
@@ -1717,48 +1728,48 @@ body, html, #root {
 }
 
 /* --- Ayarlar: sol dikey sekmeler --- */
-.settings-body {
-  display: flex;
-  gap: 22px;
-  align-items: flex-start;
-  margin-top: 0; /* kart başlığı artık dışarıda; gövde kartın tepesinde */
+/* GörüntüX .layout: sol sticky sekme kolonu + sağ içerik kartı (nav kartın DIŞINDA) */
+.settings-layout {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
 }
 .settings-tabs {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  flex: 0 0 200px;
-  border-right: 1px solid var(--border-color);
-  padding-right: 14px;
+  position: sticky;
+  top: 16px;
 }
 .settings-tab {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   width: 100%;
   padding: 11px 13px;
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  border-radius: 10px;
+  border-radius: 11px;
   cursor: pointer;
-  font-size: 0.94rem;
+  font-size: 0.875rem; /* GörüntüX 14px */
+  font-weight: 600;
   font-family: inherit;
   text-align: left;
-  transition: background 0.15s, color 0.15s;
+  transition: all 0.15s ease;
 }
-.settings-tab svg { flex-shrink: 0; }
+.settings-tab svg { flex-shrink: 0; opacity: 0.9; }
 .settings-tab:hover {
-  background: var(--btn-hover);
+  background: var(--overlay-soft);
   color: var(--text-primary);
 }
 .settings-tab.active {
   background: var(--accent-glow);
   color: var(--accent-color);
-  font-weight: 600;
+  border-color: rgba(29, 155, 240, 0.3); /* GörüntüX ile aynı accent kenarlık (#1d9bf0 @30%) */
 }
 .settings-tab-content {
-  flex: 1;
   min-width: 0;
 }
 .settings-tab-content .settings-section {
@@ -1792,29 +1803,28 @@ body, html, #root {
 /* Dar ekran: sekmeler üstte yatay (kaydırılabilir) şerit olur */
 @media (max-width: 680px) {
   .settings-container { padding: 16px; }
-  .settings-card { padding: 20px; }
+  .settings-card { padding: 18px 16px 16px; }
   .settings-pagehead { gap: 12px; margin-bottom: 18px; }
   .settings-pagehead-icon { width: 40px; height: 40px; }
   .settings-pagehead h1 { font-size: 21px; }
   .settings-tab-content .settings-form { grid-template-columns: 1fr; }
-  .settings-body {
-    flex-direction: column;
+  /* GörüntüX mobil: tek kolon; sekmeler üstte yatay kaydırılabilir şerit */
+  .settings-layout {
+    grid-template-columns: 1fr;
     gap: 14px;
   }
   .settings-tabs {
     flex-direction: row;
-    flex: none;
-    width: 100%;
-    border-right: none;
-    border-bottom: 1px solid var(--border-color);
-    padding-right: 0;
-    padding-bottom: 8px;
+    position: static;
     overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 2px;
     scrollbar-width: none;
   }
   .settings-tabs::-webkit-scrollbar { display: none; }
   .settings-tab {
     width: auto;
     white-space: nowrap;
+    padding: 9px 14px;
   }
 }

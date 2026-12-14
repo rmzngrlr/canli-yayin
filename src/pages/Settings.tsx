@@ -110,7 +110,7 @@ const Settings: React.FC = () => {
     <div className="settings-container">
       <div className="settings-header">
         <Link to="/" className="back-link">
-          <ArrowLeft size={20} /> Panele Dön
+          <ArrowLeft size={16} /> Panele Dön
         </Link>
         <div className="user-info">
           <span>Merhaba, <strong>{username}</strong></span>
@@ -141,16 +141,8 @@ const Settings: React.FC = () => {
         </div>
       </header>
 
-      <div className="settings-card">
-        {needsSetup && (
-          <div className="auth-alert error">
-            <AlertCircle size={18} />
-            <span>Hesabını güvene al: <strong>Güvenlik Sorusu</strong> sekmesinden güvenlik sorunu (ve istersen yeni şifreni) belirle.</span>
-          </div>
-        )}
-
-        <div className="settings-body">
-          <nav className="settings-tabs">
+      <div className="settings-layout">
+        <nav className="settings-tabs">
             {TABS.map((t) => {
               const Icon = t.icon;
               return (
@@ -165,7 +157,15 @@ const Settings: React.FC = () => {
                 </button>
               );
             })}
-          </nav>
+        </nav>
+
+        <div className="settings-card">
+          {needsSetup && (
+            <div className="auth-alert error">
+              <AlertCircle size={18} />
+              <span>Hesabını güvene al: <strong>Güvenlik Sorusu</strong> sekmesinden güvenlik sorunu (ve istersen yeni şifreni) belirle.</span>
+            </div>
+          )}
 
           <div className="settings-tab-content">
             {/* Şifre Değiştir */}
