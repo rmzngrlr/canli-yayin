@@ -53,8 +53,22 @@ services:
     restart: always
     depends_on:
       - backend
+    # [TUNEL] canliyayin.rgmedya.tr -> cctv_frontend:80 (cloudflared ic agdan erisir).
+    # Not: Tunele gecip IP'den erisimi kapatmak icin bu port eslemesini kaldirabilirsin
+    # (GoruntuX gibi). Suanlik 3001 IP erisimi acik kalsin diye duruyor.
     ports:
       - "3001:80"
+
+  # Cloudflare Tunnel: https://canliyayin.rgmedya.tr -> cctv_frontend:80 (ayni compose agi).
+  # Token .env'de CF_TUNNEL_TOKEN (gizli, commit edilmez). goruntux + panel ile ayni yontem.
+  # CF_TUNNEL_TOKEN bos iken yalnizca bu konteyner baglanamaz; uygulama (db/backend/frontend) etkilenmez.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: canliyayin_tunnel
+    command: tunnel --no-autoupdate run --token ${CF_TUNNEL_TOKEN}
+    restart: unless-stopped
+    depends_on:
+      - frontend
 
 volumes:
   mysql_data:
