@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Tv, Trash2, Save, Plus, Edit2, X, ArrowUp, ArrowDown, AlertCircle, CheckCircle } from 'lucide-react';
+import { authHeader } from '../ssoConfig';
 
 const API_URL = '/api';
 
@@ -33,13 +34,13 @@ const PresetChannels: React.FC<Props> = ({ token }) => {
 
   const headers = () => ({
     'Content-Type': 'application/json',
-    'Authorization': `Bearer ${token}`,
+    ...authHeader(token),
   });
 
   const load = useCallback(async () => {
     try {
       const res = await fetch(`${API_URL}/preset-channels`, {
-        headers: { 'Authorization': `Bearer ${token}` },
+        headers: authHeader(token),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Hazır kanallar yüklenemedi');

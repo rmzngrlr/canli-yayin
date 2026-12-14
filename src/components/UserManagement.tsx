@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { UserPlus, Trash2, KeyRound, ShieldCheck, AlertCircle, CheckCircle, Users } from 'lucide-react';
+import { authHeader } from '../ssoConfig';
 
 const API_URL = '/api';
 
@@ -26,13 +27,13 @@ const UserManagement: React.FC<Props> = ({ token, currentUsername }) => {
 
   const headers = () => ({
     'Content-Type': 'application/json',
-    'Authorization': `Bearer ${token}`,
+    ...authHeader(token),
   });
 
   const loadUsers = useCallback(async () => {
     try {
       const res = await fetch(`${API_URL}/auth/users`, {
-        headers: { 'Authorization': `Bearer ${token}` },
+        headers: authHeader(token),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Kullanıcılar yüklenemedi');

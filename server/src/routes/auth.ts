@@ -164,9 +164,20 @@ router.post('/set-security-question', authenticate, async (req: AuthRequest, res
     }
 });
 
+// [SSO] Frontend açılışta kimliği buradan çözer (Bearer YOKsa sso_session çereziyle).
+// isAdmin DB'den CANLI okunur → panel/yetki değişimi anında yansır. Admin sekmelerinin
+// görünürlüğü bu alana bağlıdır.
 router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-        res.json({ username: req.user?.username });
+        const username = req.user?.username;
+        if (!username) {
+            res.status(401).json({ error: 'Kimlik yok' });
+            return;
+        }
+        const db = await getDb();
+        const [rows]: any = await db.execute('SELECT is_admin FROM users WHERE username = ?', [username]);
+        const isAdmin = rows.length > 0 ? !!rows[0].is_admin : false;
+        res.json({ username, isAdmin });
     } catch (error) {
         res.status(500).json({ error: 'Sunucu hatası' });
     }

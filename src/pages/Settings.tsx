@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Settings as SettingsIcon, LogOut, ArrowLeft, Lock, Save, AlertCircle, CheckCircle, Sun, Moon, ShieldQuestion, Users, Tv } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { authHeader, PANEL_URL } from '../ssoConfig';
 import UserManagement from '../components/UserManagement';
 import PresetChannels from '../components/PresetChannels';
 
@@ -34,7 +35,9 @@ const Settings: React.FC = () => {
 
   const handleLogout = () => {
     logout();
-    navigate('/login');
+    // [SSO] Gerçek çıkış panel'de olur (sso_session çerezi panel'in; httponly → JS silemez).
+    // Yerel Bearer yedeği temizlendi; kullanıcı panel portalına yönlendirilir.
+    window.location.href = PANEL_URL;
   };
 
   // --- Şifre değiştir ---
@@ -50,7 +53,7 @@ const Settings: React.FC = () => {
     try {
       const res = await fetch(`${API_URL}/auth/change-password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json', ...authHeader(token) },
         body: JSON.stringify({ currentPassword, newPassword }),
       });
       const data = await res.json();
@@ -81,7 +84,7 @@ const Settings: React.FC = () => {
       if (needsSetup && setupPassword) body.newPassword = setupPassword;
       const res = await fetch(`${API_URL}/auth/${endpoint}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json', ...authHeader(token) },
         body: JSON.stringify(body),
       });
       const data = await res.json();

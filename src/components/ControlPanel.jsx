@@ -4,9 +4,10 @@ import { Link } from 'react-router-dom';
 import { parseStreamUrl } from '../utils/stream';
 import { PRESET_CHANNELS, resolveChannel } from '../utils/channels';
 import { useAuth } from '../context/AuthContext';
+import { authHeader } from '../ssoConfig';
 
 const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, onClose }) => {
-  const { token } = useAuth();
+  const { token, isAuthenticated } = useAuth();
   const [inputUrl, setInputUrl] = useState('');
   const [inputName, setInputName] = useState('');
   const [editingId, setEditingId] = useState(null);
@@ -18,9 +19,9 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
   const [presets, setPresets] = useState(PRESET_CHANNELS);
 
   useEffect(() => {
-    if (!token) return;
+    if (!isAuthenticated) return;
     let cancelled = false;
-    fetch('/api/preset-channels', { headers: { Authorization: `Bearer ${token}` } })
+    fetch('/api/preset-channels', { headers: { ...authHeader(token) } })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         // Sunucu kaynağı asıldır: başarılı yanıtta (boş dizi dahil) onu kullan.
@@ -29,7 +30,7 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
       })
       .catch(() => { /* yerel PRESET_CHANNELS yedeğinde kal */ });
     return () => { cancelled = true; };
-  }, [token]);
+  }, [isAuthenticated]);
 
   // Uygulama (tüm sayfa) tam ekranı. Durumu OLAYA bağlı tut: Esc/F11 ile çıkınca
   // ya da bir yayın kendi tam ekranını devralınca ikon senkronsuz kalmasın

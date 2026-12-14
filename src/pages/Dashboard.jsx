@@ -4,6 +4,7 @@ import { Menu, X, ChevronsRight } from 'lucide-react';
 import StreamPlayer from '../components/StreamPlayer';
 import ControlPanel from '../components/ControlPanel';
 import { useAuth } from '../context/AuthContext';
+import { authHeader } from '../ssoConfig';
 import '../App.css';
 
 const API_URL = '/api';
@@ -14,7 +15,7 @@ function Dashboard() {
   const [focusedStreamId, setFocusedStreamId] = useState(null);
   const [saveError, setSaveError] = useState('');
   const [setupDismissed, setSetupDismissed] = useState(false);
-  const { token, needsSetup } = useAuth();
+  const { token, needsSetup, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   // streams'in her zaman güncel değerini tutan ref. Ekleme/çıkarma işlemleri,
@@ -35,14 +36,14 @@ function Dashboard() {
   // Yayın listesini optimistic olarak UI'ya yazar + DB'ye kalıcılaştırır.
   const saveStreamsToDB = async (newStreams) => {
     setStreams(newStreams);
-    if (!token) return;
+    if (!isAuthenticated) return;
 
     try {
       const res = await fetch(`${API_URL}/auth/streams`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          ...authHeader(token)
         },
         body: JSON.stringify({ streams: newStreams }),
         keepalive: true // sayfa yenilenirken/gezinirken bile POST tamamlanır (mobil kayıp fix'i)
@@ -62,12 +63,12 @@ function Dashboard() {
   useEffect(() => {
     const controller = new AbortController();
     const fetchStreamsFromDB = async () => {
-      if (!token) return;
+      if (!isAuthenticated) return;
 
       try {
         const response = await fetch(`${API_URL}/auth/streams`, {
           headers: {
-            'Authorization': `Bearer ${token}`
+            ...authHeader(token)
           },
           signal: controller.signal
         });
@@ -97,7 +98,7 @@ function Dashboard() {
 
     fetchStreamsFromDB();
     return () => controller.abort();
-  }, [token]);
+  }, [isAuthenticated]);
 
   // Admin bir HAZIR KANALIN kaynağını (YouTube kanal id'si / HLS m3u8) değiştirirse,
   // panel AÇIKKEN —kullanıcı sayfayı yenilemeden— ekli yayının kaynağı güncellensin.
@@ -106,7 +107,7 @@ function Dashboard() {
   // değişen tek hücre yeniden yüklenir). Not: canlı-id tazelemesi ayrı iştir; onu her
   // StreamPlayer kendi periyodik yoklamasıyla (force'lu) yapar.
   useEffect(() => {
-    if (!token) return;
+    if (!isAuthenticated) return;
     const POLL_MS = 15 * 60 * 1000;
 
     const applyPresets = (presets) => {
@@ -134,7 +135,7 @@ function Dashboard() {
 
     const run = () => {
       if (typeof document !== 'undefined' && document.hidden) return; // arkaplanda boşa çekme
-      fetch('/api/preset-channels', { headers: { Authorization: `Bearer ${token}` } })
+      fetch('/api/preset-channels', { headers: { ...authHeader(token) } })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => { if (d && Array.isArray(d.presets)) applyPresets(d.presets); })
         .catch(() => { /* geçici hata: sonraki turda tekrar denenir */ });
@@ -144,7 +145,7 @@ function Dashboard() {
     const onWake = () => { if (!document.hidden) run(); };   // sekme öne gelince hemen bak
     document.addEventListener('visibilitychange', onWake);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onWake); };
-  }, [token]);
+  }, [isAuthenticated]);
 
   // Ekleme (güncel listeyi streamsRef'ten okur — stale closure/boş liste yarışını önler)
   // slug (varsa) hazır kanaldan gelir → admin linki değiştirince kayıt bulunur.
