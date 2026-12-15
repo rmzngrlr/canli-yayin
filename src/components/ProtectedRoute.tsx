@@ -6,17 +6,14 @@ interface ProtectedRouteProps {
   children: React.ReactNode;
 }
 
-// [DURUM] Canlı Yayın logosu (monitor + play): accent yuvarlak-kare + beyaz amblem.
-// Panel A-başlatıcı / GörüntüX markasıyla aynı dil (mavi kare + beyaz işaret).
+// [DURUM] Canlı Yayın logosu (monitor + play) — panelde göründüğü SVG'nin aynısı: mavi dolgu YOK,
+// çizgi amblem. Renk currentColor -> var(--text-primary) ile temaya uyar (koyuda beyaz, açıkta koyu).
 const CY_LOGO = (
-  <svg className="cy-durum-logo" viewBox="0 0 48 48" width="56" height="56" aria-hidden="true">
-    <rect width="48" height="48" rx="11" fill="#1d9bf0" />
-    <g fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" transform="translate(12 12)">
-      <rect x="2" y="3" width="20" height="14" rx="2" />
-      <path d="M12 17v4" />
-      <path d="M8 21h8" />
-      <path d="M10 7l5 3-5 3z" />
-    </g>
+  <svg className="cy-durum-logo" viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="2" y="3" width="20" height="14" rx="2" />
+    <path d="M12 17v4" />
+    <path d="M8 21h8" />
+    <path d="M10 7l5 3-5 3z" />
   </svg>
 );
 
