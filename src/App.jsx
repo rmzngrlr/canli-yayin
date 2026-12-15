@@ -5,7 +5,6 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import ForgotPassword from './pages/ForgotPassword';
-import Settings from './pages/Settings';
 
 function App() {
   return (
@@ -14,11 +13,6 @@ function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/settings" element={
-            <ProtectedRoute>
-              <Settings />
-            </ProtectedRoute>
-          } />
           <Route path="/" element={
             <ProtectedRoute>
               <Dashboard />

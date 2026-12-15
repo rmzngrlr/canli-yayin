@@ -12,6 +12,10 @@ export const PANEL_URL: string =
 
 export const PANEL_LOGIN: string = PANEL_URL.replace(/\/+$/, '') + '/login';
 
+// [AYARLAR MERKEZI] Güvenlik/hesap ayarları artık yalnız panelde (GörüntüX + Canlı Yayın ortak).
+// CY'nin kendi ayarlar sayfası kaldırıldı; ayar dişlisi buraya yönlenir (GX /ayarlar ile paralel).
+export const PANEL_AYARLAR: string = PANEL_URL.replace(/\/+$/, '') + '/ayarlar';
+
 // Token varsa Bearer başlığı; yoksa boş nesne (SSO çerezi otomatik gider).
 // `...authHeader(token)` ile mevcut başlıkların içine yayılır.
 export const authHeader = (token: string | null | undefined): Record<string, string> =>
