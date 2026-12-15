@@ -2,8 +2,8 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { getDb } from '../db';
-import { authenticate, requireAdmin, AuthRequest } from '../middleware/authMiddleware';
-import { JWT_SECRET } from '../config';
+import { authenticate, requireAdmin, requirePcy, AuthRequest } from '../middleware/authMiddleware';
+import { JWT_SECRET, CY_IZIN_ZORUNLU } from '../config';
 
 const router = Router();
 
@@ -175,15 +175,27 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
             return;
         }
         const db = await getDb();
-        const [rows]: any = await db.execute('SELECT is_admin FROM users WHERE username = ?', [username]);
-        const isAdmin = rows.length > 0 ? !!rows[0].is_admin : false;
-        res.json({ username, isAdmin });
+        const [rows]: any = await db.execute(
+            'SELECT is_admin, p_cy, approved, locked FROM users WHERE username = ?', [username]);
+        const r0 = rows.length > 0 ? rows[0] : null;
+        const isAdmin = r0 ? !!r0.is_admin : false;
+        // [FAZ 5d] Efektif Canlı Yayın erişimi. Bayrak KAPALIYKEN daima true (BİREBİR eski davranış);
+        // açıkken: admin -> true; kilitli/onaysız/p_cy=0 -> false + sebep. Frontend buna göre
+        // "erişim yok" ekranı gösterir (401/login döngüsü yok).
+        let canliErisim = true;
+        let erisimRed: string | null = null;
+        if (CY_IZIN_ZORUNLU && !isAdmin) {
+            if (r0 && r0.locked) { canliErisim = false; erisimRed = 'locked'; }
+            else if (r0 && !(r0.approved === null || r0.approved)) { canliErisim = false; erisimRed = 'pending'; }
+            else if (!r0 || !r0.p_cy) { canliErisim = false; erisimRed = 'pcy'; }
+        }
+        res.json({ username, isAdmin, canliErisim, erisimRed });
     } catch (error) {
         res.status(500).json({ error: 'Sunucu hatası' });
     }
 });
 
-router.get('/streams', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/streams', authenticate, requirePcy, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const username = req.user?.username;
         if (!username) {
@@ -207,7 +219,7 @@ router.get('/streams', authenticate, async (req: AuthRequest, res: Response): Pr
     }
 });
 
-router.post('/streams', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/streams', authenticate, requirePcy, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const username = req.user?.username;
         const { streams } = req.body;

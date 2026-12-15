@@ -19,3 +19,9 @@ export const JWT_SECRET: string = secret;
 export const SSO_SECRET: string = process.env.SSO_SECRET || '';
 export const SSO_COOKIE: string = process.env.SSO_COOKIE || 'sso_session';
 export const SSO_KABUL: boolean = process.env.SSO_KABUL === '1';
+
+// [FAZ 5d] Merkezi p_cy izni zorlaması (gerçek Canlı Yayın kapısı). KAPALI (varsayılan) -> mevcut
+// davranış BİREBİR (her kimliği doğrulanan kullanıcı erişir). Açık -> p_cy=1 (veya admin) olmayan
+// kullanıcı CY verisine (streams/preset) erişemez; doğrudan URL/API de bloklanır. İzin paneldeki
+// Canlı Yayın toggle'ından (cctv_db.users.p_cy) CANLI okunur.
+export const CY_IZIN_ZORUNLU: boolean = process.env.CY_IZIN_ZORUNLU === '1';

@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import { JWT_SECRET, SSO_SECRET, SSO_COOKIE, SSO_KABUL } from '../config';
+import { JWT_SECRET, SSO_SECRET, SSO_COOKIE, SSO_KABUL, CY_IZIN_ZORUNLU } from '../config';
 import { getDb } from '../db';
 
 export interface AuthRequest extends Request {
@@ -108,6 +108,47 @@ export const requireAdmin = async (req: AuthRequest, res: Response, next: NextFu
         next();
     } catch (error) {
         console.error('requireAdmin error:', error);
+        res.status(500).json({ error: 'Sunucu hatası' });
+    }
+};
+
+// [FAZ 5d] Canlı Yayın erişim kapısı: merkezi p_cy iznini (panel admin toggle'ı) CANLI okur
+// (requireAdmin deseni — 30 günlük token'da izin değişimi anında etkili). authenticate'ten SONRA
+// çalışır. BAYRAK KAPALIYKEN no-op -> BİREBİR mevcut davranış (sıfır regresyon). Açıkken: admin ->
+// geç; kilitli -> 403 locked; onaysız -> 403 pending; p_cy=0 -> 403 pcy. Frontend bu bayrakları
+// "erişim yok" ekranıyla karşılar (401 DEĞİL -> login döngüsü olmaz).
+export const requirePcy = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+    if (!CY_IZIN_ZORUNLU) { next(); return; }
+    const username = req.user?.username;
+    if (!username) {
+        res.status(401).json({ error: 'Kimlik doğrulaması gerekli' });
+        return;
+    }
+    try {
+        const db = await getDb();
+        const [rows]: any = await db.execute(
+            'SELECT is_admin, p_cy, approved, locked FROM users WHERE username = ?', [username]);
+        if (rows.length === 0) {
+            res.status(403).json({ error: 'Kullanıcı bulunamadı', pcy: false, loggedIn: true });
+            return;
+        }
+        const u = rows[0];
+        if (u.is_admin) { next(); return; }                               // admin daima erişir
+        if (u.locked) {
+            res.status(403).json({ error: 'Hesabınız kilitli.', locked: true, loggedIn: true });
+            return;
+        }
+        if (!(u.approved === null || u.approved)) {
+            res.status(403).json({ error: 'Hesabınız onay bekliyor.', pending: true, loggedIn: true });
+            return;
+        }
+        if (!u.p_cy) {
+            res.status(403).json({ error: 'Canlı Yayın erişiminiz yok.', pcy: false, loggedIn: true });
+            return;
+        }
+        next();
+    } catch (error) {
+        console.error('requirePcy error:', error);
         res.status(500).json({ error: 'Sunucu hatası' });
     }
 };

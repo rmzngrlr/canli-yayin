@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { getDb } from '../db';
-import { authenticate, requireAdmin, AuthRequest } from '../middleware/authMiddleware';
+import { authenticate, requireAdmin, requirePcy, AuthRequest } from '../middleware/authMiddleware';
 
 // Hazır (preset) kanallar. GET herkes (giriş yapmış) → ControlPanel butonlarını besler.
 // POST/PUT/DELETE/reorder yalnız admin. Bir preset'in linki değişince, o preset'i
@@ -156,7 +156,7 @@ async function propagate(
 }
 
 // --- GET: tüm presetler (herhangi bir giriş yapmış kullanıcı) ---
-router.get('/', authenticate, async (_req: AuthRequest, res: Response): Promise<void> => {
+router.get('/', authenticate, requirePcy, async (_req: AuthRequest, res: Response): Promise<void> => {
     try {
         const db = await getDb();
         const [rows]: any = await db.execute(

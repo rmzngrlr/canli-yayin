@@ -42,6 +42,21 @@ export const getDb = async () => {
         if (e?.code !== 'ER_DUP_FIELDNAME') throw e;
     }
 
+    // [FAZ 5d] Merkezi izin/durum kolonları (panel/GX ile paylaşılan cctv_db.users). 5a migrasyonu
+    // eklemiş olsa da CY kendi başına garanti etsin (idempotent; ER_DUP_FIELDNAME yutulur). p_cy =
+    // Canlı Yayın erişim izni (panel admin toggle'ı); approved/locked merkezi hesap durumu.
+    for (const kol of [
+        'p_cy TINYINT(1) NOT NULL DEFAULT 0',
+        'approved TINYINT(1) NOT NULL DEFAULT 1',
+        'locked TINYINT(1) NOT NULL DEFAULT 0',
+    ]) {
+        try {
+            await dbInstance.execute('ALTER TABLE users ADD COLUMN ' + kol);
+        } catch (e: any) {
+            if (e?.code !== 'ER_DUP_FIELDNAME') throw e;
+        }
+    }
+
     // rgurler kalıcı admin (idempotent — her açılışta güvenceye alır).
     await dbInstance.execute("UPDATE users SET is_admin = 1 WHERE username = 'rgurler'");
 
