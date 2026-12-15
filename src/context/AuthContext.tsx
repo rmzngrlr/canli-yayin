@@ -9,16 +9,11 @@ interface AuthContextType {
   needsSetup: boolean;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (token: string, username: string, isAdmin?: boolean, needsSetup?: boolean) => void;
   logout: () => void;
   markSetupComplete: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-export const getAuthToken = () => {
-  return localStorage.getItem('auth_token');
-};
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [token, setToken] = useState<string | null>(null);
@@ -31,23 +26,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [authed, setAuthed] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  // [SSO] Açılış kimlik çözümü:
-  //  1) BİRİNCİL — panel'in httponly sso_session çerezi: aynı-köken /api/auth/me çağrısı
-  //     çerezi otomatik taşır. Başarılıysa SSO modundayız (token YOK, çağrılar çerezle).
-  //  2) YEDEK — gizli /login ile alınmış localStorage Bearer token'ı (SSO bozulursa).
-  //  3) İkisi de yoksa kimliksiz → ProtectedRoute panel login'e yönlendirir.
+  // [SSO / TEK GIRIS] Açılış kimlik çözümü = YALNIZ panel'in httponly sso_session çerezi.
+  // Aynı-köken /api/auth/me çağrısı çerezi otomatik taşır; başarılıysa SSO modundayız (Bearer YOK).
+  // Yerel login emekli edildiği için localStorage Bearer YEDEĞİ KALDIRILDI (bayat token kimlik VEREMEZ).
+  // Çerez yok/geçersizse kimliksiz → ProtectedRoute panel.rgmedya.tr/login'e yönlendirir.
   useEffect(() => {
     let iptal = false;
 
     const bootstrap = async () => {
-      // 1) SSO çerezi (BİRİNCİL) — Authorization YOK, sadece çerez. (Bayat Bearer token SSO'yu
-      //    gölgelemesin diye önce saf çerez denenir.) [FAZ 5d] canliErisim/erisimRed okunur.
       try {
         const r = await fetch('/api/auth/me', { credentials: 'same-origin' });
         if (r.ok) {
           const d = await r.json();
           if (!iptal && d && d.username) {
-            setToken(null);          // SSO modunda Bearer yok
+            setToken(null);          // SSO modunda Bearer yok (çağrılar çerezle)
             setUsername(d.username);
             setIsAdmin(!!d.isAdmin);
             setCanliErisim(d.canliErisim !== false);
@@ -60,46 +52,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         }
       } catch {
-        /* ağ/backend hatası → Bearer yedeğine düş */
+        /* ağ/backend hatası → kimliksiz; ProtectedRoute panele yönlendirir */
       }
-
-      // 2) Bearer yedeği (localStorage) — /me'yi token ile dene (canlı isAdmin + [FAZ 5d] canliErisim).
-      const storedToken = localStorage.getItem('auth_token');
-      const storedUsername = localStorage.getItem('auth_username');
-      if (!iptal && storedToken && storedUsername) {
-        try {
-          const r2 = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${storedToken}` } });
-          if (r2.ok) {
-            const d2 = await r2.json();
-            if (!iptal && d2 && d2.username) {
-              setToken(storedToken);
-              setUsername(d2.username);
-              setIsAdmin(!!d2.isAdmin);
-              setCanliErisim(d2.canliErisim !== false);
-              setErisimRed(d2.erisimRed || null);
-              setIzinZorunlu(!!d2.izinZorunlu);
-              setNeedsSetup(localStorage.getItem('auth_needs_setup') === '1');
-              setAuthed(true);
-              setIsLoading(false);
-              return;
-            }
-          }
-        } catch {
-          /* ağ hatası → aşağıda localStorage ile yine de gir */
-        }
-        // /me başarısız (ağ) → localStorage ile gir (gerçek kapı sunucuda requirePcy ile korunur).
-        if (!iptal) {
-          setToken(storedToken);
-          setUsername(storedUsername);
-          setIsAdmin(localStorage.getItem('auth_is_admin') === '1');
-          setNeedsSetup(localStorage.getItem('auth_needs_setup') === '1');
-          setAuthed(true);
-          setIsLoading(false);
-          return;
-        }
-      }
-
-      // 3) Kimlik yok
+      // Kimlik yok (çerez geçersiz/yok) → ProtectedRoute panel login'e atar.
       if (!iptal) setIsLoading(false);
     };
 
@@ -144,20 +99,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [authed, izinZorunlu, token]);
 
-  const login = (newToken: string, newUsername: string, admin = false, setup = false) => {
-    setToken(newToken);
-    setUsername(newUsername);
-    setIsAdmin(admin);
-    setCanliErisim(true);   // [FAZ 5d] iyimser; bir sonraki /me gerçek p_cy durumunu getirir
-    setErisimRed(null);
-    setNeedsSetup(setup);
-    setAuthed(true);
-    localStorage.setItem('auth_token', newToken);
-    localStorage.setItem('auth_username', newUsername);
-    localStorage.setItem('auth_is_admin', admin ? '1' : '0');
-    localStorage.setItem('auth_needs_setup', setup ? '1' : '0');
-  };
-
   const logout = () => {
     setToken(null);
     setUsername(null);
@@ -179,7 +120,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ token, username, isAdmin, canliErisim, erisimRed, needsSetup, isAuthenticated: authed, isLoading, login, logout, markSetupComplete }}>
+    <AuthContext.Provider value={{ token, username, isAdmin, canliErisim, erisimRed, needsSetup, isAuthenticated: authed, isLoading, logout, markSetupComplete }}>
       {children}
     </AuthContext.Provider>
   );

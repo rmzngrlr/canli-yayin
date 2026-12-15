@@ -29,9 +29,8 @@ const ErisimYok: React.FC<{ sebep: string | null }> = ({ sebep }) => {
   );
 };
 
-// [SSO] Kimlik yoksa artık yerel /login'e DEĞİL, panel'in giriş sayfasına yönlendirir
-// (panel = kimlik otoritesi). Gizli yedek /login rotası hâlâ elle açılabilir (App.jsx),
-// ama korumalı sayfalara erişim panel girişinden geçer.
+// [TEK GIRIS] CY'nin kendi /login + /forgot-password sayfaları EMEKLI. Kimlik yoksa doğrudan
+// panel.rgmedya.tr/login'e yönlenir (panel = tek kimlik otoritesi; yerel yedek yok).
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const { isAuthenticated, isLoading, canliErisim, erisimRed } = useAuth();
 

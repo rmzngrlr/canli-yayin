@@ -1,109 +1,28 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import { getDb } from '../db';
 import { authenticate, requireAdmin, requirePcy, AuthRequest } from '../middleware/authMiddleware';
-import { JWT_SECRET, CY_IZIN_ZORUNLU } from '../config';
+import { CY_IZIN_ZORUNLU } from '../config';
 
 const router = Router();
 
 // Herkese açık kayıt kaldırıldı — yeni kullanıcılar yalnızca admin tarafından
 // eklenir (aşağıdaki admin-only POST /users).
 
-router.post('/login', async (req: Request, res: Response): Promise<void> => {
-    try {
-        const { username, password } = req.body;
+// [TEK GIRIS] Yerel giris + sifre kurtarma EMEKLI: tek kimlik = panel.rgmedya.tr (SSO sso_session cerezi).
+// Yedek birakilmadi (kullanici karari). Hepsi 410 Gone dondurur. (/me + /streams + hesap uclari KALIR.)
+const PANEL_GIRIS = 'https://panel.rgmedya.tr/login';
 
-        if (!username || !password) {
-            res.status(400).json({ error: 'Kullanıcı adı ve şifre gereklidir' });
-            return;
-        }
-
-        const db = await getDb();
-        const [rows]: any = await db.execute('SELECT * FROM users WHERE username = ?', [username]);
-
-        if (rows.length === 0) {
-            res.status(401).json({ error: 'Geçersiz kullanıcı adı veya şifre' });
-            return;
-        }
-
-        const user = rows[0];
-
-        const isMatch = await bcrypt.compare(password, user.password_hash);
-        if (!isMatch) {
-            res.status(401).json({ error: 'Geçersiz kullanıcı adı veya şifre' });
-            return;
-        }
-
-        const token = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, { expiresIn: '30d' });
-
-        // needsSetup: güvenlik sorusu boşsa kullanıcı henüz ilk kurulumu yapmamış.
-        res.json({
-            token,
-            username: user.username,
-            isAdmin: !!user.is_admin,
-            needsSetup: !user.security_question
-        });
-    } catch (error) {
-        console.error('Login error:', error);
-        res.status(500).json({ error: 'Sunucu hatası' });
-    }
+router.post('/login', (_req: Request, res: Response): void => {
+    res.status(410).json({ error: 'Giriş artık panel.rgmedya.tr üzerinden.', panel: PANEL_GIRIS });
 });
 
-router.get('/security-question/:username', async (req: Request, res: Response): Promise<void> => {
-    try {
-        const { username } = req.params;
-        if (!username) {
-            res.status(400).json({ error: 'Kullanıcı adı gerekli' });
-            return;
-        }
-
-        const db = await getDb();
-        const [rows]: any = await db.execute('SELECT security_question FROM users WHERE username = ?', [username]);
-
-        if (rows.length === 0) {
-            res.status(404).json({ error: 'Kullanıcı bulunamadı' });
-            return;
-        }
-
-        res.json({ securityQuestion: rows[0].security_question });
-    } catch (error) {
-        res.status(500).json({ error: 'Sunucu hatası' });
-    }
+router.get('/security-question/:username', (_req: Request, res: Response): void => {
+    res.status(410).json({ error: 'Şifre kurtarma panel.rgmedya.tr adresine taşındı.', panel: PANEL_GIRIS });
 });
 
-router.post('/reset-password', async (req: Request, res: Response): Promise<void> => {
-    try {
-        const { username, securityAnswer, newPassword } = req.body;
-
-        if (!username || !securityAnswer || !newPassword) {
-            res.status(400).json({ error: 'Tüm alanları doldurunuz' });
-            return;
-        }
-
-        const db = await getDb();
-        const [rows]: any = await db.execute('SELECT * FROM users WHERE username = ?', [username]);
-
-        if (rows.length === 0) {
-            res.status(404).json({ error: 'Kullanıcı bulunamadı' });
-            return;
-        }
-
-        const user = rows[0];
-
-        const isAnswerMatch = await bcrypt.compare(securityAnswer.toLowerCase().trim(), user.security_answer_hash);
-        if (!isAnswerMatch) {
-            res.status(400).json({ error: 'Güvenlik cevabı yanlış' });
-            return;
-        }
-
-        const password_hash = await bcrypt.hash(newPassword, 10);
-        await db.execute('UPDATE users SET password_hash = ? WHERE username = ?', [password_hash, username]);
-
-        res.json({ message: 'Şifre başarıyla güncellendi' });
-    } catch (error) {
-        res.status(500).json({ error: 'Sunucu hatası' });
-    }
+router.post('/reset-password', (_req: Request, res: Response): void => {
+    res.status(410).json({ error: 'Şifre kurtarma panel.rgmedya.tr adresine taşındı.', panel: PANEL_GIRIS });
 });
 
 router.post('/change-password', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
