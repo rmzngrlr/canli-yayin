@@ -28,7 +28,7 @@ const ErisimYok: React.FC = () => (
         <span>Erişim izni yok</span>
       </div>
       <p className="cy-durum-baslik">Canlı Yayın erişiminiz yok</p>
-      <p className="cy-durum-aciklama">Bu uygulamayı kullanma yetkiniz bulunmuyor. Erişim için yöneticinize başvurun.</p>
+      <p className="cy-durum-aciklama">Bu hesabın Canlı Yayın kullanma izni şu an kapalı.<br />Erişim için yöneticinize başvurun.</p>
       <a className="cy-durum-btn" href={PANEL_URL}>
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 5 5 12 12 19" /></svg>
         Panele dön
