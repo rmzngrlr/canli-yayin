@@ -114,7 +114,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (!authed || !izinZorunlu) return;
     let durdu = false;
-    const POLL_MS = 15000;
+    const POLL_MS = 3000;   // hizli yoklama = toggle degisimi refresh'siz ~aninda yansisin
     const yokla = async () => {
       try {
         const headers: Record<string, string> = {};
@@ -130,8 +130,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         /* ağ hatası → yok say, bir sonraki yoklama düzeltir */
       }
     };
+    yokla();                         // mount'ta HEMEN bir kez (interval'i bekleme)
     const id = setInterval(yokla, POLL_MS);
-    return () => { durdu = true; clearInterval(id); };
+    // Sekme tekrar görünür/odaklı olunca ANINDA kontrol (arka plandayken kaçan değişimi yakalar).
+    const gorunurluk = () => { if (document.visibilityState === 'visible') yokla(); };
+    document.addEventListener('visibilitychange', gorunurluk);
+    window.addEventListener('focus', gorunurluk);
+    return () => {
+      durdu = true;
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', gorunurluk);
+      window.removeEventListener('focus', gorunurluk);
+    };
   }, [authed, izinZorunlu, token]);
 
   const login = (newToken: string, newUsername: string, admin = false, setup = false) => {

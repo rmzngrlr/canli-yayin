@@ -50,8 +50,9 @@ cd ~/canli-yayin && git pull && docker compose up -d --build
 
 ## Canlı iptal (kullanıcı CY'deyken toggle kapanırsa)
 - **Backend** her `/streams` + preset isteğinde `p_cy`'yi anlık okur → toggle kapanınca sonraki istek **403**.
-- **Frontend** `AuthContext` açıkken (`CY_IZIN_ZORUNLU=1`) ~15 sn'de bir `/me` yoklar; `canliErisim`
-  `false` olunca **anında kilit ekranına** geçer. Admin tekrar açarsa (p_cy=1) erişim **kendiliğinden** döner
+- **Frontend** `AuthContext` açıkken (`CY_IZIN_ZORUNLU=1`) ~3 sn'de bir `/me` yoklar (+ mount'ta hemen,
+  + sekme odağa/görünür gelince anında); `canliErisim` `false` olunca refresh'siz **kilit ekranına**
+  geçer. Admin tekrar açarsa (p_cy=1) erişim **kendiliğinden** döner
   (sayfa yenileme gerekmez). Bayrak kapalıyken yoklama HİÇ çalışmaz (sıfır ek trafik). Aynısı hesap
   kilit/onay durumu değişince de geçerli.
 - Not: Yoklama, panel SSO ile giren tüm kullanıcılarda devreye girer (açılışta `/me`→`izinZorunlu`).
