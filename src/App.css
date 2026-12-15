@@ -1842,3 +1842,34 @@ body, html, #root {
     padding: 9px 14px;
   }
 }
+
+/* [DURUM EKRANI] Canlı Yayın UYGULAMA-izni "erişim yok" (ince-kart, CY token'larıyla tema-duyarlı).
+   Hesap seviyesi durumlar (kilit/onay) burada DEĞİL -> tek ekran panelde. Panel/GörüntüX durum
+   ekranlarıyla aynı iskelet; aksan kırmızı, dolgulu "Panele dön". */
+.cy-durum {
+  min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: var(--bg-color); color: var(--text-primary); font-family: var(--font-family); text-align: center;
+}
+.cy-durum-kart {
+  display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 460px;
+  padding: 36px 28px; background: var(--surface-solid); border: 1px solid var(--border-color);
+  border-radius: 16px; box-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.55);
+}
+.cy-durum-logo { width: 56px; height: 56px; display: block; filter: drop-shadow(0 8px 22px rgba(29, 155, 240, 0.35)); }
+.cy-durum-rozet {
+  display: inline-flex; align-items: center; gap: 9px; padding: 9px 16px; border-radius: 99px;
+  background: rgba(243, 33, 46, 0.14); border: 1px solid rgba(243, 33, 46, 0.42); color: #ff5a63;
+  font-weight: 700; font-size: 14px; letter-spacing: .01em;
+}
+.cy-durum-rozet svg { flex: none; }
+.cy-durum-baslik { margin: 2px 0 0; font-size: 18px; font-weight: 700; color: var(--text-primary); }
+.cy-durum-aciklama { margin: 0; font-size: 14px; line-height: 1.6; color: var(--text-secondary); max-width: 420px; }
+.cy-durum-btn {
+  margin-top: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px 24px; border-radius: 12px; border: 0; background: var(--accent-color); color: #fff;
+  font-weight: 700; font-size: 14px; font-family: inherit; text-decoration: none; cursor: pointer;
+  transition: background .15s ease;
+}
+.cy-durum-btn:hover { background: #1a8cd8; }
+.cy-durum-btn svg { flex: none; }
