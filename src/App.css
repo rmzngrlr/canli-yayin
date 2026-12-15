@@ -175,6 +175,20 @@ body, html, #root {
   background-color: var(--btn-hover);
 }
 
+/* [PROFIL PILL] Kontrol paneli header'ındaki profil hapı — panel/portal pill'inin CY karşılığı
+   (eski Ayarlar + Tam ekran butonlarının yerine). Menü: (admin) Yönetim + Ayarlar + Tam ekran + Çıkış. */
+.profile-pill { display: inline-flex; align-items: center; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 99px; padding: 3px; position: relative; }
+.profile-pill .pp-menu { display: flex; align-items: center; overflow: hidden; max-width: 0; opacity: 0; transition: max-width .3s ease, opacity .25s ease; }
+.profile-pill.open .pp-menu { max-width: 180px; opacity: 1; }
+.pp-item { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 50%; text-decoration: none; color: var(--text-primary); transition: background .15s ease; }
+.pp-item:hover { background: var(--accent-glow); }
+.pp-cikis { color: var(--danger-color); }
+.pp-cikis:hover { background: rgba(244, 33, 46, 0.14); }
+.pp-sep { width: 1px; height: 18px; background: var(--border-color); margin: 0 2px; flex: none; }
+.pp-btn { display: inline-flex; align-items: center; gap: 8px; padding: 3px 3px 3px 10px; border: 0; background: transparent; cursor: pointer; border-radius: 99px; }
+.pp-ad { font-weight: 600; font-size: 13px; color: var(--text-primary); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-av { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-color); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex: none; text-transform: uppercase; }
+
 .panel-toggle-btn {
   position: absolute;
   top: 10px;

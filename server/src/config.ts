@@ -18,6 +18,8 @@ export const JWT_SECRET: string = secret;
 // Acik iken: Authorization header YOKSA sso_session cerezi denenir; gecerliyse kullanici cozulur (yoksa otomatik olusur).
 export const SSO_SECRET: string = process.env.SSO_SECRET || '';
 export const SSO_COOKIE: string = process.env.SSO_COOKIE || 'sso_session';
+// Paylaşılan SSO çerezinin alanı (panel .rgmedya.tr genelinde yazar). Çıkışta aynı alanla temizlenir.
+export const SSO_DOMAIN: string = process.env.SSO_DOMAIN || '.rgmedya.tr';
 export const SSO_KABUL: boolean = process.env.SSO_KABUL === '1';
 
 // [FAZ 5d] Merkezi p_cy izni zorlaması (gerçek Canlı Yayın kapısı). KAPALI (varsayılan) -> mevcut

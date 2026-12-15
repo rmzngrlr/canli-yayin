@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Maximize, Minimize, Settings, Tv, Check, ChevronDown } from 'lucide-react';
-import { PANEL_AYARLAR } from '../ssoConfig';
+import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Tv, Check, ChevronDown } from 'lucide-react';
+import ProfilePill from './ProfilePill';
 import { parseStreamUrl } from '../utils/stream';
 import { PRESET_CHANNELS, resolveChannel } from '../utils/channels';
 import { useAuth } from '../context/AuthContext';
@@ -187,12 +187,8 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
       <div className="panel-header">
         <h2><MonitorPlay size={24} /> Yayın Yönetimi</h2>
         <div className="header-actions" style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
-          <a href={PANEL_AYARLAR} className="icon-btn" title="Ayarlar" style={{color: 'var(--text-secondary)'}}>
-            <Settings size={20} />
-          </a>
-          <button className="icon-btn" onClick={toggleFullscreen} title={isFullscreen ? "Tam Ekrandan Çık" : "Tam Ekran Yap"}>
-            {isFullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
-          </button>
+          {/* [PROFIL PILL] Eski Ayarlar + Tam ekran butonları yerine profil hapı (tam ekran menüye taşındı). */}
+          <ProfilePill isFullscreen={isFullscreen} onToggleFullscreen={toggleFullscreen} />
           <button className="close-btn" onClick={onClose} title="Paneli Kapat">
             <X size={24} />
           </button>

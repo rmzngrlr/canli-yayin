@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { getDb } from '../db';
 import { authenticate, requireAdmin, requirePcy, AuthRequest } from '../middleware/authMiddleware';
-import { CY_IZIN_ZORUNLU } from '../config';
+import { CY_IZIN_ZORUNLU, SSO_COOKIE, SSO_DOMAIN } from '../config';
 
 const router = Router();
 
@@ -23,6 +23,13 @@ router.get('/security-question/:username', (_req: Request, res: Response): void 
 
 router.post('/reset-password', (_req: Request, res: Response): void => {
     res.status(410).json({ error: 'Şifre kurtarma panel.rgmedya.tr adresine taşındı.', panel: PANEL_GIRIS });
+});
+
+// [SSO ÇIKIŞ] Profil hapındaki Çıkış: paylaşılan sso_session çerezini .rgmedya.tr genelinde temizler
+// (panel/GX/CY ortak kimlik → tek çıkış). Çerez gidince tarayıcı artık kimliksiz; istemci panele yönlenir.
+router.post('/logout', (_req: Request, res: Response): void => {
+    res.clearCookie(SSO_COOKIE, { domain: SSO_DOMAIN, path: '/' });
+    res.status(200).json({ ok: true });
 });
 
 router.post('/change-password', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {

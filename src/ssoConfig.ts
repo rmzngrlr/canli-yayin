@@ -16,6 +16,9 @@ export const PANEL_LOGIN: string = PANEL_URL.replace(/\/+$/, '') + '/login';
 // CY'nin kendi ayarlar sayfası kaldırıldı; ayar dişlisi buraya yönlenir (GX /ayarlar ile paralel).
 export const PANEL_AYARLAR: string = PANEL_URL.replace(/\/+$/, '') + '/ayarlar';
 
+// [YÖNETIM] Admin kullanıcılar için panel yönetim sayfası (profil hapındaki "Yönetim" kısayolu).
+export const PANEL_ADMIN: string = PANEL_URL.replace(/\/+$/, '') + '/admin';
+
 // Token varsa Bearer başlığı; yoksa boş nesne (SSO çerezi otomatik gider).
 // `...authHeader(token)` ile mevcut başlıkların içine yayılır.
 export const authHeader = (token: string | null | undefined): Record<string, string> =>
