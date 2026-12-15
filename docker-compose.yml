@@ -37,6 +37,8 @@ services:
       # [SSO] Panel ortak oturumu. SSO_KABUL=1 + panelle AYNI SSO_SECRET olmadikca SSO kapali (yalniz Bearer).
       - SSO_SECRET=${SSO_SECRET:-}
       - SSO_KABUL=${SSO_KABUL:-0}
+      # [FAZ 5d] Merkezi p_cy izni zorlamasi (gercek Canli Yayin kapisi). 1=zorla, 0=kapali (varsayilan).
+      - CY_IZIN_ZORUNLU=${CY_IZIN_ZORUNLU:-0}
       # Yayın CDN'leri bazen eksik/eski sertifika zinciri gönderir (tarayıcı
       # tolere eder, Node etmez -> CERT_HAS_EXPIRED). Backend yalnızca herkese
       # açık yayın verisi çektiği için sertifika doğrulaması gevşetiliyor.

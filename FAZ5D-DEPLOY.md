@@ -36,6 +36,9 @@ docker exec xserver sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -D cctv_db -e "
 CY_IZIN_ZORUNLU=1
 ```
 (Mevcut `DB_*`, `JWT_SECRET`, `SSO_SECRET`, `SSO_KABUL` satırlarına dokunma.)
+> ⚠️ `docker-compose.yml` backend `environment:` listesi env'leri AÇIK aktarır (env_file değil).
+> `CY_IZIN_ZORUNLU=${CY_IZIN_ZORUNLU:-0}` satırı eklendi; bu olmadan `.env`'deki değer container'a
+> GEÇMEZ (bayrak hep kapalı sanılır). `git pull` ile bu düzeltme gelir.
 
 ## Deploy + geri alma
 ```bash
