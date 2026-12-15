@@ -45,6 +45,16 @@ cd ~/canli-yayin && git pull && docker compose up -d --build
   yok" ekranı; `/api/auth/streams` doğrudan çağrısı → **403** (`pcy:false`).
 - **Geri alma:** `.env`'de `CY_IZIN_ZORUNLU=0` + rebuild → anında eski davranış (herkes erişir). Yıkıcı adım yok.
 
+## Canlı iptal (kullanıcı CY'deyken toggle kapanırsa)
+- **Backend** her `/streams` + preset isteğinde `p_cy`'yi anlık okur → toggle kapanınca sonraki istek **403**.
+- **Frontend** `AuthContext` açıkken (`CY_IZIN_ZORUNLU=1`) ~15 sn'de bir `/me` yoklar; `canliErisim`
+  `false` olunca **anında kilit ekranına** geçer. Admin tekrar açarsa (p_cy=1) erişim **kendiliğinden** döner
+  (sayfa yenileme gerekmez). Bayrak kapalıyken yoklama HİÇ çalışmaz (sıfır ek trafik). Aynısı hesap
+  kilit/onay durumu değişince de geçerli.
+- Not: Yoklama, panel SSO ile giren tüm kullanıcılarda devreye girer (açılışta `/me`→`izinZorunlu`).
+  Gizli `/login` (Bearer) yedeğiyle girenlerde yoklama bir sonraki sayfa yüklemesinde başlar; o arada
+  backend 403 kapısı yine korur.
+
 ## Notlar
 - `p_cy` paneldeki **Canlı Yayın** toggle'ından CANLI okunur (30 günlük token'da bile anında etkili).
 - `/api/stream-proxy`, `/api/segment-proxy`, `/api/youtube-live` zaten auth'suz yardımcı uçlar (kullanıcı

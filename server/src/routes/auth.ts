@@ -189,7 +189,7 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
             else if (r0 && !(r0.approved === null || r0.approved)) { canliErisim = false; erisimRed = 'pending'; }
             else if (!r0 || !r0.p_cy) { canliErisim = false; erisimRed = 'pcy'; }
         }
-        res.json({ username, isAdmin, canliErisim, erisimRed });
+        res.json({ username, isAdmin, canliErisim, erisimRed, izinZorunlu: CY_IZIN_ZORUNLU });
     } catch (error) {
         res.status(500).json({ error: 'Sunucu hatası' });
     }

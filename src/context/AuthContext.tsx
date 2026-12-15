@@ -26,6 +26,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [canliErisim, setCanliErisim] = useState<boolean>(true);
   const [erisimRed, setErisimRed] = useState<string | null>(null);
+  const [izinZorunlu, setIzinZorunlu] = useState<boolean>(false);  // [FAZ 5d] CY_IZIN_ZORUNLU açık mı (canlı yoklama için)
   const [needsSetup, setNeedsSetup] = useState<boolean>(false);
   const [authed, setAuthed] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -51,6 +52,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setIsAdmin(!!d.isAdmin);
             setCanliErisim(d.canliErisim !== false);
             setErisimRed(d.erisimRed || null);
+            setIzinZorunlu(!!d.izinZorunlu);
             setNeedsSetup(false);    // yerel şifre/güvenlik kurulumu SSO'da anlamsız
             setAuthed(true);
             setIsLoading(false);
@@ -75,6 +77,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               setIsAdmin(!!d2.isAdmin);
               setCanliErisim(d2.canliErisim !== false);
               setErisimRed(d2.erisimRed || null);
+              setIzinZorunlu(!!d2.izinZorunlu);
               setNeedsSetup(localStorage.getItem('auth_needs_setup') === '1');
               setAuthed(true);
               setIsLoading(false);
@@ -103,6 +106,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     bootstrap();
     return () => { iptal = true; };
   }, []);
+
+  // [FAZ 5d] CANLI izin yoklaması: kullanıcı CY'deyken admin Canlı Yayın toggle'ını (p_cy) kapatırsa
+  // — veya hesap kilit/onay durumu değişirse — POLL_MS'de bir /me tekrar sorulur. canliErisim=false
+  // olunca ProtectedRoute kilit ekranına geçer; admin tekrar açarsa erişim KENDİLİĞİNDEN döner.
+  // YALNIZ izinZorunlu (CY_IZIN_ZORUNLU) açıkken çalışır → bayrak kapalıyken yeni ağ trafiği YOK.
+  useEffect(() => {
+    if (!authed || !izinZorunlu) return;
+    let durdu = false;
+    const POLL_MS = 15000;
+    const yokla = async () => {
+      try {
+        const headers: Record<string, string> = {};
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const r = await fetch('/api/auth/me', { credentials: 'same-origin', headers });
+        if (durdu || !r.ok) return;   // ağ/oturum hatası → mevcut durumu koru (yanlış kilit yok)
+        const d = await r.json();
+        if (durdu || !d) return;
+        setCanliErisim(d.canliErisim !== false);
+        setErisimRed(d.erisimRed || null);
+        setIsAdmin(!!d.isAdmin);
+      } catch {
+        /* ağ hatası → yok say, bir sonraki yoklama düzeltir */
+      }
+    };
+    const id = setInterval(yokla, POLL_MS);
+    return () => { durdu = true; clearInterval(id); };
+  }, [authed, izinZorunlu, token]);
 
   const login = (newToken: string, newUsername: string, admin = false, setup = false) => {
     setToken(newToken);
