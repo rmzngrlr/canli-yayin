@@ -6,6 +6,7 @@ import proxyRoutes from './routes/proxy';
 import segmentProxyRoutes from './routes/segmentProxy';
 import youtubeRoutes from './routes/youtube';
 import presetChannelRoutes from './routes/presetChannels';
+import { warmDb } from './db';
 
 dotenv.config();
 
@@ -27,4 +28,9 @@ app.get('/api/health', (req, res) => {
 
 app.listen(PORT, () => {
     console.log(`Backend server is running on http://localhost:${PORT}`);
+    // [COLD-START] Sunucu ayağa kalkar kalkmaz merkezi DB havuzunu ÖN-ISIT — migration/preset'ler
+    // ve ilk bağlantı el sıkışması BOOT'ta olsun, ilk kullanıcı isteğinde değil. Böylece rebuild
+    // sonrası ilk /api/auth/me anında yanıtlanır ("Yükleniyor..." takılması biter). Fire-and-forget:
+    // warmDb kendi hatasını yutar, sunucu her hâlükârda ayakta kalır.
+    void warmDb();
 });

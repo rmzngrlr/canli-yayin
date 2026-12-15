@@ -4,10 +4,13 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 let dbInstance: mysql.Pool | null = null;
+// [COLD-START] Kurulum in-flight promise'i: eşzamanlı ilk getDb() çağrılarını TEKİLLEŞTİRİR
+// (ayrıca dbInstance YALNIZ kurulum tam bitince atanır → "yarım şema" yarışı olmaz).
+let dbHazirlik: Promise<mysql.Pool> | null = null;
 
-export const getDb = async () => {
-    if (dbInstance) return dbInstance;
-
+// Havuzu kur + tüm idempotent migration'ları/presetleri çalıştır, bitince havuzu döndür.
+// dbInstance'ı BURADA ATAMAZ — getDb() başarıdan sonra atar (kısmi şemayı asla yayınlamayız).
+const _havuzKur = async (): Promise<mysql.Pool> => {
     if (!process.env.DB_PASSWORD) {
         throw new Error(
             'DB_PASSWORD is not set. Refusing to start with an insecure default. ' +
@@ -15,14 +18,20 @@ export const getDb = async () => {
         );
     }
 
-    dbInstance = mysql.createPool({
+    const pool = mysql.createPool({
         host: process.env.DB_HOST || 'xserver',
         user: process.env.DB_USER || 'root',
         password: process.env.DB_PASSWORD,
-        database: process.env.DB_NAME || 'cctv_db'
+        database: process.env.DB_NAME || 'cctv_db',
+        // [COLD-START] Bağlantı kurma süresi SINIRLI olsun (merkezi MySQL bir an erişilemezse
+        // istek sonsuza dek asılmasın — rebuild sonrası "Yükleniyor..." takılmasının kökü buydu).
+        connectTimeout: 10000,
+        // Boştaki bağlantı kopup her ilk istekte yeniden el sıkışılmasın diye keep-alive.
+        enableKeepAlive: true,
+        keepAliveInitialDelay: 10000,
     });
 
-    await dbInstance.execute(`
+    await pool.execute(`
         CREATE TABLE IF NOT EXISTS users (
             id INT AUTO_INCREMENT PRIMARY KEY,
             username VARCHAR(255) UNIQUE NOT NULL,
@@ -37,7 +46,7 @@ export const getDb = async () => {
     // Mevcut (eski) tablolar için otomatik migration: is_admin kolonu yoksa ekle.
     // MySQL "ADD COLUMN IF NOT EXISTS" desteklemez; kolon zaten varsa ER_DUP_FIELDNAME atar → yutulur.
     try {
-        await dbInstance.execute('ALTER TABLE users ADD COLUMN is_admin TINYINT(1) NOT NULL DEFAULT 0');
+        await pool.execute('ALTER TABLE users ADD COLUMN is_admin TINYINT(1) NOT NULL DEFAULT 0');
     } catch (e: any) {
         if (e?.code !== 'ER_DUP_FIELDNAME') throw e;
     }
@@ -51,18 +60,18 @@ export const getDb = async () => {
         'locked TINYINT(1) NOT NULL DEFAULT 0',
     ]) {
         try {
-            await dbInstance.execute('ALTER TABLE users ADD COLUMN ' + kol);
+            await pool.execute('ALTER TABLE users ADD COLUMN ' + kol);
         } catch (e: any) {
             if (e?.code !== 'ER_DUP_FIELDNAME') throw e;
         }
     }
 
     // rgurler kalıcı admin (idempotent — her açılışta güvenceye alır).
-    await dbInstance.execute("UPDATE users SET is_admin = 1 WHERE username = 'rgurler'");
+    await pool.execute("UPDATE users SET is_admin = 1 WHERE username = 'rgurler'");
 
     // YouTube canlı-id kalıcı cache: backend restart'ında çözülen id'ler kaybolmasın
     // (aksi halde her restart tüm kanalları yeniden çözer → gereksiz API yükü/429).
-    await dbInstance.execute(`
+    await pool.execute(`
         CREATE TABLE IF NOT EXISTS youtube_cache (
             channel VARCHAR(32) PRIMARY KEY,
             video_id VARCHAR(16) NOT NULL,
@@ -73,7 +82,7 @@ export const getDb = async () => {
     // Hazır (preset) kanallar: admin Ayarlar'dan yönetir. ControlPanel'deki "Hazır
     // Kanallar" butonları ve link değişikliğini kullanıcı kayıtlarına yayma
     // (propagation) bu tablodan beslenir. slug = URL/isimden bağımsız kalıcı anahtar.
-    await dbInstance.execute(`
+    await pool.execute(`
         CREATE TABLE IF NOT EXISTS preset_channels (
             slug VARCHAR(64) PRIMARY KEY,
             name VARCHAR(255) NOT NULL,
@@ -89,7 +98,7 @@ export const getDb = async () => {
     // yedeğini ATLAR ve açıkça "kapalı" döner — yoksa eski bir kayıt canlıymış gibi
     // oynardı. Mevcut tüm kanallar 7/24 olduğu için DEFAULT 0 doğru.
     try {
-        await dbInstance.execute('ALTER TABLE preset_channels ADD COLUMN live_only TINYINT(1) NOT NULL DEFAULT 0');
+        await pool.execute('ALTER TABLE preset_channels ADD COLUMN live_only TINYINT(1) NOT NULL DEFAULT 0');
     } catch (e: any) {
         if (e?.code !== 'ER_DUP_FIELDNAME') throw e;
     }
@@ -132,7 +141,7 @@ export const getDb = async () => {
     ];
     for (let i = 0; i < presetDefaults.length; i++) {
         const [slug, name, type, url, channelId, liveOnly] = presetDefaults[i];
-        await dbInstance.execute(
+        await pool.execute(
             'INSERT IGNORE INTO preset_channels (slug, name, type, url, channel_id, sort_order, live_only) VALUES (?, ?, ?, ?, ?, ?, ?)',
             [slug, name, type, url, channelId, i, liveOnly]
         );
@@ -143,9 +152,32 @@ export const getDb = async () => {
     // aksi halde AA daha önce eklenmişse bayrağı 0 kalır ve eski video oynardı.
     for (const [slug, , , , , liveOnly] of presetDefaults) {
         if (liveOnly === 1) {
-            await dbInstance.execute('UPDATE preset_channels SET live_only = 1 WHERE slug = ? AND live_only = 0', [slug]);
+            await pool.execute('UPDATE preset_channels SET live_only = 1 WHERE slug = ? AND live_only = 0', [slug]);
         }
     }
 
-    return dbInstance;
+    return pool;
+};
+
+export const getDb = async (): Promise<mysql.Pool> => {
+    if (dbInstance) return dbInstance;
+    // In-flight tekilleştirme: ilk çağrı kurulumu başlatır, eşzamanlı diğerleri aynı promise'i bekler.
+    if (!dbHazirlik) {
+        dbHazirlik = _havuzKur().then(
+            (pool) => { dbInstance = pool; return pool; },   // YALNIZ başarıdan sonra yayınla
+            (err) => { dbHazirlik = null; throw err; },       // başarısız → sonraki çağrı yeniden dener
+        );
+    }
+    return dbHazirlik;
+};
+
+// [COLD-START] Açılışta çağır: havuz + migration + presetler BOOT'ta ısınsın, ilk kullanıcı
+// isteğinde değil. Hata olsa da sunucu AYAKTA kalır — getDb() sonraki istekte yeniden dener.
+export const warmDb = async (): Promise<void> => {
+    try {
+        await getDb();
+        console.log('[db] merkezi havuz hazır (warm).');
+    } catch (e) {
+        console.error('[db] cold-start ön-ısıtma hatası (ilk istekte yeniden denenecek):', e);
+    }
 };
