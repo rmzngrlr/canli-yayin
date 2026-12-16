@@ -102,7 +102,7 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
         }
         const db = await getDb();
         const [rows]: any = await db.execute(
-            'SELECT is_admin, p_cy, p_gx, approved, locked FROM users WHERE username = ?', [username]);
+            'SELECT is_admin, p_cy, p_gx, approved, locked, kvkk_onay FROM users WHERE username = ?', [username]);
         const r0 = rows.length > 0 ? rows[0] : null;
         const isAdmin = r0 ? !!r0.is_admin : false;
         // [PANEL BUTONU] Kullanıcının portalda >=2 programı var mı (Canlı Yayın p_cy + GörüntüX p_gx +
@@ -120,6 +120,9 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
         if (CY_IZIN_ZORUNLU && !isAdmin) {
             if (r0 && r0.locked) { canliErisim = false; erisimRed = 'locked'; }
             else if (r0 && !(r0.approved === null || r0.approved)) { canliErisim = false; erisimRed = 'pending'; }
+            // [KVKK] Gizlilik/Aydınlatma onayı yoksa (kvkk_onay=0) -> panele yönlendir (onay modalı). Hesap
+            // seviyesi (locked/onay gibi), p_cy'den ÖNCE. Admin muaf (dıştaki !isAdmin). Onaylayınca aynı oturum.
+            else if (r0 && !r0.kvkk_onay) { canliErisim = false; erisimRed = 'kvkk'; }
             else if (!r0 || !r0.p_cy) { canliErisim = false; erisimRed = 'pcy'; }
         }
         res.json({ username, isAdmin, canliErisim, erisimRed, cokProgram, izinZorunlu: CY_IZIN_ZORUNLU });

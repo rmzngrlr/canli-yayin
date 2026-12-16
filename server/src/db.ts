@@ -58,6 +58,7 @@ const _havuzKur = async (): Promise<mysql.Pool> => {
         'p_cy TINYINT(1) NOT NULL DEFAULT 0',
         'approved TINYINT(1) NOT NULL DEFAULT 1',
         'locked TINYINT(1) NOT NULL DEFAULT 0',
+        'kvkk_onay BIGINT NOT NULL DEFAULT 0',   // [KVKK] panel ile paylaşılan onay kolonu (CY yalnız OKUR)
     ]) {
         try {
             await pool.execute('ALTER TABLE users ADD COLUMN ' + kol);

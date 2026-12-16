@@ -5,7 +5,7 @@ interface AuthContextType {
   username: string | null;
   isAdmin: boolean;
   canliErisim: boolean;      // [FAZ 5d] merkezi p_cy izni (bayrak kapaliyken daima true)
-  erisimRed: string | null;  // [FAZ 5d] erisim yoksa sebep: 'pcy' | 'locked' | 'pending'
+  erisimRed: string | null;  // [FAZ 5d] erisim yoksa sebep: 'pcy' | 'locked' | 'pending' | 'kvkk'
   cokProgram: boolean;       // [PANEL BUTONU] kullanicinin >=2 programi var mi -> pill'de panel kisayolu
   needsSetup: boolean;
   isAuthenticated: boolean;

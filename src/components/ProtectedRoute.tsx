@@ -49,7 +49,8 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
 
   // [DURUM] Hesap seviyesi durumlar TEK ekranda ve PANELDE: kimlik yok -> panel login;
   // kilit/onay -> panel kökü. Uygulama-izni (pcy) ise CY içinde erişim-yok kalır.
-  const hesapDurumuPanele = !canliErisim && (erisimRed === 'locked' || erisimRed === 'pending');
+  // [KVKK] Gizlilik onayı yoksa da panel köküne (orada onay modalı çıkar) — locked/onay ile aynı hesap-seviyesi.
+  const hesapDurumuPanele = !canliErisim && (erisimRed === 'locked' || erisimRed === 'pending' || erisimRed === 'kvkk');
   useEffect(() => {
     if (isLoading) return;
     if (!isAuthenticated) {
