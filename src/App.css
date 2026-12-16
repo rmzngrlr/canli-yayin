@@ -193,8 +193,9 @@ body, html, #root {
 /* [DİŞLİ → ALT-MENÜ] GörüntüX gibi; footer'da olduğundan YUKARI açılır, opak zemin. */
 .pp-ayar-wrap { position: relative; display: inline-flex; }
 .pp-gear.acik { background: var(--accent-glow); }
-.pp-gear svg { transition: transform .18s ease; }
-.pp-gear.acik svg { transform: rotate(180deg); }
+/* [CY CHEVRON TERS] footer'da YUKARI açıldığından: KAPALI ^ (rotate 180), AÇIK ⌄ (rotate 0). Sadece CY. */
+.pp-gear svg { transition: transform .18s ease; transform: rotate(180deg); }
+.pp-gear.acik svg { transform: rotate(0deg); }
 .pp-ayar-menu { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; background: #161c2a; border: 1px solid var(--border-color); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); opacity: 0; visibility: hidden; transition: opacity .18s ease, visibility .18s ease; z-index: 40; }
 .pp-ayar-menu.open { opacity: 1; visibility: visible; }
 :root[data-theme="light"] .pp-ayar-menu { background: #ffffff; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); }

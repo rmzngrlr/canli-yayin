@@ -77,9 +77,9 @@ export default function ProfilePill({ isFullscreen, onToggleFullscreen }) {
             <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5.5 8l4.5 4.5 4.5-4.5" /></svg>
           </button>
           <div className={`pp-ayar-menu ${gear ? 'open' : ''}`}>
-            <button type="button" className="pp-item" title="Temayı değiştir" aria-label="Tema" onClick={temaDegis}>
-              {dark ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
+            {/* [CY SIRA] footer'da YUKARI açılır -> Hesap ayarları ÜSTTE, Tema EN ALTTA (dişliye en yakın);
+                böylece dişliden-dışa sıra (Tema, Tam ekran, Ayarlar) panel'lerle tutarlı kalır. */}
+            <a className="pp-item" href={PANEL_AYARLAR} title="Hesap ayarları" aria-label="Hesap ayarları"><SlidersHorizontal size={17} /></a>
             <button
               type="button"
               className="pp-item"
@@ -89,7 +89,9 @@ export default function ProfilePill({ isFullscreen, onToggleFullscreen }) {
             >
               {isFullscreen ? <Minimize size={17} /> : <Maximize size={17} />}
             </button>
-            <a className="pp-item" href={PANEL_AYARLAR} title="Hesap ayarları" aria-label="Hesap ayarları"><SlidersHorizontal size={17} /></a>
+            <button type="button" className="pp-item" title="Temayı değiştir" aria-label="Tema" onClick={temaDegis}>
+              {dark ? <Sun size={17} /> : <Moon size={17} />}
+            </button>
           </div>
         </div>
 
