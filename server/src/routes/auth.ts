@@ -102,7 +102,7 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
         }
         const db = await getDb();
         const [rows]: any = await db.execute(
-            'SELECT is_admin, p_cy, p_gx, approved, locked, kvkk_onay FROM users WHERE username = ?', [username]);
+            'SELECT is_admin, p_cy, p_gx, approved, locked, kvkk_onay, kvkk_kapsam FROM users WHERE username = ?', [username]);
         const r0 = rows.length > 0 ? rows[0] : null;
         const isAdmin = r0 ? !!r0.is_admin : false;
         // [PANEL BUTONU] Kullanıcının portalda >=2 programı var mı (Canlı Yayın p_cy + GörüntüX p_gx +
@@ -112,6 +112,10 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
         if (isAdmin || (r0 && r0.p_gx)) _np++;
         if (isAdmin) _np++;
         const cokProgram = _np >= 2;
+        // [KVKK KAPSAM] Onay kapsamı "<sürüm>|<apps>" -> "|" sonrası uygulama kümesi. "cy" üye mi?
+        const _kvkkKap: string = (r0 && r0.kvkk_kapsam) ? String(r0.kvkk_kapsam) : '';
+        const _kvkkApps: string[] = _kvkkKap.includes('|') ? _kvkkKap.split('|')[1].split(',').filter(Boolean) : [];
+        const kvkkCyOk: boolean = _kvkkApps.includes('cy');
         // [FAZ 5d] Efektif Canlı Yayın erişimi. Bayrak KAPALIYKEN daima true (BİREBİR eski davranış);
         // açıkken: admin -> true; kilitli/onaysız/p_cy=0 -> false + sebep. Frontend buna göre
         // "erişim yok" ekranı gösterir (401/login döngüsü yok).
@@ -120,10 +124,12 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
         if (CY_IZIN_ZORUNLU && !isAdmin) {
             if (r0 && r0.locked) { canliErisim = false; erisimRed = 'locked'; }
             else if (r0 && !(r0.approved === null || r0.approved)) { canliErisim = false; erisimRed = 'pending'; }
-            // [KVKK] Gizlilik/Aydınlatma onayı yoksa (kvkk_onay=0) -> panele yönlendir (onay modalı). Hesap
-            // seviyesi (locked/onay gibi), p_cy'den ÖNCE. Admin muaf (dıştaki !isAdmin). Onaylayınca aynı oturum.
-            else if (r0 && !r0.kvkk_onay) { canliErisim = false; erisimRed = 'kvkk'; }
+            // CY izni YOKSA -> in-app "erişim yok" (pcy). KVKK kapsamından ÖNCE: CY'si olmayana CY onayı sordurmayız.
             else if (!r0 || !r0.p_cy) { canliErisim = false; erisimRed = 'pcy'; }
+            // [KVKK] Onay kapsamı panel tarafından "<sürüm>|<apps>" yazılır (kvkk_kapsam). Buraya ulaşan kullanıcının
+            // p_cy'si VAR; "cy" onay kapsamında değilse (CY yeni atandı ya da hiç onaylanmadı) -> panele (onay modalı).
+            // CY yalnız "cy" UYGULAMA üyeliğini denetler; metin sürümünü PANEL zorlar. Admin muaf (dıştaki !isAdmin).
+            else if (!kvkkCyOk) { canliErisim = false; erisimRed = 'kvkk'; }
         }
         res.json({ username, isAdmin, canliErisim, erisimRed, cokProgram, izinZorunlu: CY_IZIN_ZORUNLU });
     } catch (error) {
