@@ -102,9 +102,16 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
         }
         const db = await getDb();
         const [rows]: any = await db.execute(
-            'SELECT is_admin, p_cy, approved, locked FROM users WHERE username = ?', [username]);
+            'SELECT is_admin, p_cy, p_gx, approved, locked FROM users WHERE username = ?', [username]);
         const r0 = rows.length > 0 ? rows[0] : null;
         const isAdmin = r0 ? !!r0.is_admin : false;
+        // [PANEL BUTONU] Kullanıcının portalda >=2 programı var mı (Canlı Yayın p_cy + GörüntüX p_gx +
+        // admin->Hesabını Bil). Profil pill'deki "Panel" kısayolu YALNIZ bu true iken gösterilir.
+        let _np = 0;
+        if (isAdmin || (r0 && r0.p_cy)) _np++;
+        if (isAdmin || (r0 && r0.p_gx)) _np++;
+        if (isAdmin) _np++;
+        const cokProgram = _np >= 2;
         // [FAZ 5d] Efektif Canlı Yayın erişimi. Bayrak KAPALIYKEN daima true (BİREBİR eski davranış);
         // açıkken: admin -> true; kilitli/onaysız/p_cy=0 -> false + sebep. Frontend buna göre
         // "erişim yok" ekranı gösterir (401/login döngüsü yok).
@@ -115,7 +122,7 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
             else if (r0 && !(r0.approved === null || r0.approved)) { canliErisim = false; erisimRed = 'pending'; }
             else if (!r0 || !r0.p_cy) { canliErisim = false; erisimRed = 'pcy'; }
         }
-        res.json({ username, isAdmin, canliErisim, erisimRed, izinZorunlu: CY_IZIN_ZORUNLU });
+        res.json({ username, isAdmin, canliErisim, erisimRed, cokProgram, izinZorunlu: CY_IZIN_ZORUNLU });
     } catch (error) {
         res.status(500).json({ error: 'Sunucu hatası' });
     }

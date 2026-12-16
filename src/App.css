@@ -175,19 +175,27 @@ body, html, #root {
   background-color: var(--btn-hover);
 }
 
-/* [PROFIL PILL] Kontrol paneli header'ındaki profil hapı — panel/portal pill'inin CY karşılığı
-   (eski Ayarlar + Tam ekran butonlarının yerine). Menü: (admin) Yönetim + Ayarlar + Tam ekran + Çıkış. */
-.profile-pill { display: inline-flex; align-items: center; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 99px; padding: 3px; position: relative; }
+/* [PROFIL PILL] Footer'daki profil hapı — GörüntüX hapının CY karşılığı. SOLDA, SAĞA doğru açılır
+   (buton solda; menü sağına genişler). Menü: [Panel (>=2 program)] · [dişli→alt-menü: Hesap ayarları +
+   Tema + Tam ekran] · [Çıkış]. Admin/Yönetim butonu KALDIRILDI (panel.rgmedya.tr'de admin zaten var). */
+.profile-pill { display: inline-flex; align-items: center; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 99px; padding: 3px; position: relative; flex: none; }
 .profile-pill .pp-menu { display: flex; align-items: center; overflow: hidden; max-width: 0; opacity: 0; transition: max-width .3s ease, opacity .25s ease; }
-.profile-pill.open .pp-menu { max-width: 180px; opacity: 1; }
-.pp-item { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 50%; text-decoration: none; color: var(--text-primary); transition: background .15s ease; }
+.profile-pill.open .pp-menu { max-width: 220px; opacity: 1; overflow: visible; }   /* açıkken alt-menü (yukarı) taşabilsin */
+.pp-item { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 50%; text-decoration: none; color: var(--text-primary); transition: background .15s ease; flex: none; }
 .pp-item:hover { background: var(--accent-glow); }
+.pp-panel:hover { background: rgba(29, 155, 240, 0.14); }
 .pp-cikis { color: var(--danger-color); }
 .pp-cikis:hover { background: rgba(244, 33, 46, 0.14); }
 .pp-sep { width: 1px; height: 18px; background: var(--border-color); margin: 0 2px; flex: none; }
-.pp-btn { display: inline-flex; align-items: center; gap: 8px; padding: 3px 3px 3px 10px; border: 0; background: transparent; cursor: pointer; border-radius: 99px; }
+.pp-btn { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px 3px 3px; border: 0; background: transparent; cursor: pointer; border-radius: 99px; flex: none; }   /* avatar SOLDA, ad sağda */
 .pp-ad { font-weight: 600; font-size: 13px; color: var(--text-primary); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pp-av { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-color); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex: none; text-transform: uppercase; }
+/* [DİŞLİ → ALT-MENÜ] GörüntüX gibi; footer'da olduğundan YUKARI açılır, opak zemin. */
+.pp-ayar-wrap { position: relative; display: inline-flex; }
+.pp-gear.acik { background: var(--accent-glow); }
+.pp-ayar-menu { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; background: #161c2a; border: 1px solid var(--border-color); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); opacity: 0; visibility: hidden; transition: opacity .18s ease, visibility .18s ease; z-index: 40; }
+.pp-ayar-menu.open { opacity: 1; visibility: visible; }
+:root[data-theme="light"] .pp-ayar-menu { background: #ffffff; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); }
 
 .panel-toggle-btn {
   position: absolute;
@@ -558,11 +566,20 @@ body, html, #root {
 }
 
 .panel-footer {
-  padding: 15px;
+  padding: 10px 15px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--border-color);
+}
+/* [KREDİ] Pill solda; "MŞ'nin Tensipleriyle..." kalan alanda ortalı. */
+.panel-footer .pf-kredi {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
   text-align: center;
   font-size: 0.8rem;
   color: var(--text-secondary);
-  border-top: 1px solid var(--border-color);
 }
 
 

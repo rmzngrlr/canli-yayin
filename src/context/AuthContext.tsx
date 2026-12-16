@@ -6,6 +6,7 @@ interface AuthContextType {
   isAdmin: boolean;
   canliErisim: boolean;      // [FAZ 5d] merkezi p_cy izni (bayrak kapaliyken daima true)
   erisimRed: string | null;  // [FAZ 5d] erisim yoksa sebep: 'pcy' | 'locked' | 'pending'
+  cokProgram: boolean;       // [PANEL BUTONU] kullanicinin >=2 programi var mi -> pill'de panel kisayolu
   needsSetup: boolean;
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -21,6 +22,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [canliErisim, setCanliErisim] = useState<boolean>(true);
   const [erisimRed, setErisimRed] = useState<string | null>(null);
+  const [cokProgram, setCokProgram] = useState<boolean>(false);
   const [izinZorunlu, setIzinZorunlu] = useState<boolean>(false);  // [FAZ 5d] CY_IZIN_ZORUNLU açık mı (canlı yoklama için)
   const [needsSetup, setNeedsSetup] = useState<boolean>(false);
   const [authed, setAuthed] = useState<boolean>(false);
@@ -44,6 +46,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setIsAdmin(!!d.isAdmin);
             setCanliErisim(d.canliErisim !== false);
             setErisimRed(d.erisimRed || null);
+            setCokProgram(!!d.cokProgram);
             setIzinZorunlu(!!d.izinZorunlu);
             setNeedsSetup(false);    // yerel şifre/güvenlik kurulumu SSO'da anlamsız
             setAuthed(true);
@@ -81,6 +84,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setCanliErisim(d.canliErisim !== false);
         setErisimRed(d.erisimRed || null);
         setIsAdmin(!!d.isAdmin);
+        setCokProgram(!!d.cokProgram);   // [PANEL BUTONU] admin program atar/kaldirirsa canli yansisin
       } catch {
         /* ağ hatası → yok say, bir sonraki yoklama düzeltir */
       }
@@ -105,6 +109,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsAdmin(false);
     setCanliErisim(true);
     setErisimRed(null);
+    setCokProgram(false);
     setNeedsSetup(false);
     setAuthed(false);
     localStorage.removeItem('auth_token');
@@ -120,7 +125,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ token, username, isAdmin, canliErisim, erisimRed, needsSetup, isAuthenticated: authed, isLoading, logout, markSetupComplete }}>
+    <AuthContext.Provider value={{ token, username, isAdmin, canliErisim, erisimRed, cokProgram, needsSetup, isAuthenticated: authed, isLoading, logout, markSetupComplete }}>
       {children}
     </AuthContext.Provider>
   );

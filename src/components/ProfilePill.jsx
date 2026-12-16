@@ -1,25 +1,42 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Shield, Settings, Maximize, Minimize, LogOut } from 'lucide-react';
+import { Settings, Maximize, Minimize, LogOut, Sun, Moon, LayoutGrid, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { PANEL_ADMIN, PANEL_AYARLAR, PANEL_LOGIN } from '../ssoConfig';
+import { PANEL_URL, PANEL_AYARLAR, PANEL_LOGIN } from '../ssoConfig';
 
 /*
- * [PROFIL PILL] Panel/portal profil hapının CY karşılığı. Kontrol paneli header'ında, eski
- * Ayarlar + Tam ekran butonlarının yerine gelir. Menü: (admin) Yönetim + Ayarlar + Tam ekran + Çıkış.
- * Kimlik useAuth()'tan (SSO sso_session çerezi). Tam ekran ControlPanel'den prop ile sürülür.
+ * [PROFIL PILL] Panel/GörüntüX profil hapının CY karşılığı — footer'da ("MŞ'nin Tensipleriyle..." satırı),
+ * SOLDA ama SAĞA doğru açılır (buton solda, menü sağına genişler). Yapı GörüntüX ile aynı:
+ *   [ad+avatar] → [Panel (>=2 program)] · [dişli → alt-menü: Hesap ayarları + Tema + Tam ekran] · [Çıkış]
+ * Admin/Yönetim butonu KALDIRILDI (panel.rgmedya.tr'de admin zaten var). Tema = data-theme + localStorage 'theme'
+ * (index.html ile aynı anahtar). Tam ekran ControlPanel'den prop ile sürülür. Kimlik useAuth() (SSO çerezi).
  */
 export default function ProfilePill({ isFullscreen, onToggleFullscreen }) {
-  const { username, isAdmin, logout } = useAuth();
-  const [open, setOpen] = useState(false);
+  const { username, cokProgram, logout } = useAuth();
+  const [open, setOpen] = useState(false);   // pill akordiyonu açık mı
+  const [gear, setGear] = useState(false);   // dişli alt-menüsü açık mı
+  const [dark, setDark] = useState(() => {
+    try { return (document.documentElement.dataset.theme || 'dark') !== 'light'; } catch (e) { return true; }
+  });
   const ref = useRef(null);
 
-  // Dış tıklama menüyü kapatır.
+  // Dış tıklama pill'i (ve alt-menüyü) kapatır.
   useEffect(() => {
     if (!open) return;
-    const onDoc = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const onDoc = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) { setOpen(false); setGear(false); }
+    };
     document.addEventListener('mousedown', onDoc);
     return () => document.removeEventListener('mousedown', onDoc);
   }, [open]);
+
+  // [TEMA] data-theme="light"/"dark" + localStorage 'theme' (index.html ön-yükleme anahtarıyla aynı).
+  const temaDegis = () => {
+    let cur = 'dark';
+    try { cur = document.documentElement.dataset.theme || 'dark'; } catch (e) { /* yut */ }
+    const next = cur === 'light' ? 'dark' : 'light';
+    try { document.documentElement.dataset.theme = next; localStorage.setItem('theme', next); } catch (e) { /* yut */ }
+    setDark(next !== 'light');
+  };
 
   // [SSO ÇIKIŞ] Yerel durumu temizle + backend sso_session çerezini sil → panel girişine dön.
   const cikis = () => {
@@ -33,39 +50,59 @@ export default function ProfilePill({ isFullscreen, onToggleFullscreen }) {
   const bas = ad ? ad.charAt(0).toUpperCase() : '?';
 
   return (
-    <div className={`profile-pill ${open ? 'open' : ''}`} ref={ref}>
+    <div className={`profile-pill pp-right ${open ? 'open' : ''}`} ref={ref}>
+      {/* Tetikleyici SOLDA — menü sağına açılır. */}
+      <button
+        type="button"
+        className="pp-btn"
+        aria-label="Profil menüsü"
+        onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); if (open) setGear(false); }}
+      >
+        <span className="pp-av">{bas}</span>
+        <span className="pp-ad">{ad || '—'}</span>
+      </button>
+
       <div className="pp-menu">
-        {isAdmin && (
+        {cokProgram && (
           <>
-            <a className="pp-item" href={PANEL_ADMIN} title="Yönetim" aria-label="Yönetim"><Shield size={17} /></a>
+            <a className="pp-item pp-panel" href={PANEL_URL} title="Panel" aria-label="Panel"><LayoutGrid size={17} /></a>
             <span className="pp-sep" />
           </>
         )}
-        <a className="pp-item" href={PANEL_AYARLAR} title="Ayarlar" aria-label="Ayarlar"><Settings size={17} /></a>
-        <span className="pp-sep" />
-        <button
-          type="button"
-          className="pp-item"
-          title={isFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran'}
-          aria-label="Tam ekran"
-          onClick={() => { if (onToggleFullscreen) onToggleFullscreen(); setOpen(false); }}
-        >
-          {isFullscreen ? <Minimize size={17} /> : <Maximize size={17} />}
-        </button>
+
+        {/* [DİŞLİ → ALT-MENÜ] GörüntüX gibi: tıklayınca Hesap ayarları + Tema + Tam ekran yukarı açılır. */}
+        <div className="pp-ayar-wrap">
+          <button
+            type="button"
+            className={`pp-item pp-gear ${gear ? 'acik' : ''}`}
+            title="Ayarlar"
+            aria-label="Ayarlar"
+            onClick={(e) => { e.stopPropagation(); setGear((g) => !g); }}
+          >
+            <Settings size={17} />
+          </button>
+          <div className={`pp-ayar-menu ${gear ? 'open' : ''}`}>
+            <a className="pp-item" href={PANEL_AYARLAR} title="Hesap ayarları" aria-label="Hesap ayarları"><SlidersHorizontal size={17} /></a>
+            <button type="button" className="pp-item" title="Temayı değiştir" aria-label="Tema" onClick={temaDegis}>
+              {dark ? <Sun size={17} /> : <Moon size={17} />}
+            </button>
+            <button
+              type="button"
+              className="pp-item"
+              title={isFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran'}
+              aria-label="Tam ekran"
+              onClick={() => { if (onToggleFullscreen) onToggleFullscreen(); setGear(false); }}
+            >
+              {isFullscreen ? <Minimize size={17} /> : <Maximize size={17} />}
+            </button>
+          </div>
+        </div>
+
         <span className="pp-sep" />
         <button type="button" className="pp-item pp-cikis" title="Çıkış yap" aria-label="Çıkış" onClick={cikis}>
           <LogOut size={17} />
         </button>
       </div>
-      <button
-        type="button"
-        className="pp-btn"
-        aria-label="Profil menüsü"
-        onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
-      >
-        <span className="pp-ad">{ad || '—'}</span>
-        <span className="pp-av">{bas}</span>
-      </button>
     </div>
   );
 }

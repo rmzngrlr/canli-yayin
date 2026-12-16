@@ -187,8 +187,7 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
       <div className="panel-header">
         <h2><MonitorPlay size={24} /> Yayın Yönetimi</h2>
         <div className="header-actions" style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
-          {/* [PROFIL PILL] Eski Ayarlar + Tam ekran butonları yerine profil hapı (tam ekran menüye taşındı). */}
-          <ProfilePill isFullscreen={isFullscreen} onToggleFullscreen={toggleFullscreen} />
+          {/* [PROFIL PILL] footer'a taşındı ("MŞ'nin Tensipleriyle" satırı); header'da yalnız Kapat kalır. */}
           <button className="close-btn" onClick={onClose} title="Paneli Kapat">
             <X size={24} />
           </button>
@@ -331,7 +330,9 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
       </div>{/* /panel-scroll */}
 
       <div className="panel-footer">
-        <p>MŞ'nin Tensipleriyle...</p>
+        {/* [PROFIL PILL] Solda, sağa doğru açılır (GörüntüX hapı; dişli→alt-menü: ayarlar+tema+tam-ekran). */}
+        <ProfilePill isFullscreen={isFullscreen} onToggleFullscreen={toggleFullscreen} />
+        <p className="pf-kredi">MŞ'nin Tensipleriyle...</p>
       </div>
     </div>
   );
