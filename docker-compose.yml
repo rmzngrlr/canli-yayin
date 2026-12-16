@@ -11,8 +11,12 @@ services:
       MYSQL_DATABASE: ${DB_NAME:-cctv_db}
       MYSQL_USER: cctv_user
       MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    # [IP KAPATILDI] MySQL yalniz Docker ag gecidine (172.17.0.1) yayinlanir -> 188.166.126.244:3306
+    # disaridan ACILMAZ. panel/goruntux ayri stack'ler ve xserver'a host.docker.internal (=172.17.0.1)
+    # uzerinden baglandigi icin port TAMAMEN kaldirilamaz; yalniz public arayuzden cekilir.
+    # Geri almak icin: "3306:3306". Ag gecidi IP'si degisirse getent host.docker.internal ile dogrula.
     ports:
-      - "3306:3306"
+      - "172.17.0.1:3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       # Bu klasöre atılan SQL dosyaları veritabanı ilk kurulurken otomatik çalıştırılır
