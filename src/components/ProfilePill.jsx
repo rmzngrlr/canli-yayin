@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Settings, Maximize, Minimize, LogOut, Sun, Moon, LayoutGrid, SlidersHorizontal } from 'lucide-react';
+import { Maximize, Minimize, LogOut, Sun, Moon, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { PANEL_URL, PANEL_AYARLAR, PANEL_LOGIN } from '../ssoConfig';
 
@@ -63,14 +63,8 @@ export default function ProfilePill({ isFullscreen, onToggleFullscreen }) {
       </button>
 
       <div className="pp-menu">
-        {cokProgram && (
-          <>
-            <a className="pp-item pp-panel" href={PANEL_URL} title="Panel" aria-label="Panel"><LayoutGrid size={17} /></a>
-            <span className="pp-sep" />
-          </>
-        )}
-
-        {/* [DİŞLİ → ALT-MENÜ] GörüntüX gibi: tıklayınca Hesap ayarları + Tema + Tam ekran yukarı açılır. */}
+        {/* [KANONİK SIRA] her projede aynı: [dişli → (Tema, Tam ekran, Hesap ayarları)] · [Panel] · [Çıkış]. */}
+        {/* [DİŞLİ → ALT-MENÜ] GörüntüX gibi: tıklayınca Tema + Tam ekran + Hesap ayarları yukarı açılır. */}
         <div className="pp-ayar-wrap">
           <button
             type="button"
@@ -79,10 +73,10 @@ export default function ProfilePill({ isFullscreen, onToggleFullscreen }) {
             aria-label="Ayarlar"
             onClick={(e) => { e.stopPropagation(); setGear((g) => !g); }}
           >
-            <Settings size={17} />
+            {/* [CHEVRON] GörüntüX'teki ok-ucu (dişli değil); .acik iken 180° döner. */}
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5.5 8l4.5 4.5 4.5-4.5" /></svg>
           </button>
           <div className={`pp-ayar-menu ${gear ? 'open' : ''}`}>
-            <a className="pp-item" href={PANEL_AYARLAR} title="Hesap ayarları" aria-label="Hesap ayarları"><SlidersHorizontal size={17} /></a>
             <button type="button" className="pp-item" title="Temayı değiştir" aria-label="Tema" onClick={temaDegis}>
               {dark ? <Sun size={17} /> : <Moon size={17} />}
             </button>
@@ -95,8 +89,19 @@ export default function ProfilePill({ isFullscreen, onToggleFullscreen }) {
             >
               {isFullscreen ? <Minimize size={17} /> : <Maximize size={17} />}
             </button>
+            <a className="pp-item" href={PANEL_AYARLAR} title="Hesap ayarları" aria-label="Hesap ayarları"><SlidersHorizontal size={17} /></a>
           </div>
         </div>
+
+        {cokProgram && (
+          <>
+            <span className="pp-sep" />
+            {/* [PANEL LOGOSU] panel.rgmedya.tr'nin mavi 4-kare logosu (assets/logos/panel.svg birebir). */}
+            <a className="pp-item pp-panel" href={PANEL_URL} title="Panel" aria-label="Panel">
+              <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><rect x="4" y="4" width="18" height="18" rx="5" fill="#1d9bf0" /><rect x="26" y="4" width="18" height="18" rx="5" fill="#1d9bf0" opacity="0.5" /><rect x="4" y="26" width="18" height="18" rx="5" fill="#1d9bf0" opacity="0.5" /><rect x="26" y="26" width="18" height="18" rx="5" fill="#1d9bf0" /></svg>
+            </a>
+          </>
+        )}
 
         <span className="pp-sep" />
         <button type="button" className="pp-item pp-cikis" title="Çıkış yap" aria-label="Çıkış" onClick={cikis}>
