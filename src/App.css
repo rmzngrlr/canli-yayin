@@ -1893,3 +1893,8 @@ body, html, #root {
 }
 .cy-durum-btn:hover { background: #1a8cd8; }
 .cy-durum-btn svg { flex: none; }
+/* [ERİŞİM TALEBİ] "Yöneticiden talep et" birincil (dolgulu), "Panele dön" ikincil (hayalet); iletildi=yeşil pasif. */
+.cy-durum-btn.ghost { background: transparent; border: 1px solid var(--border-color); color: var(--text-primary); font-weight: 600; }
+.cy-durum-btn.ghost:hover { background: rgba(127, 127, 127, 0.10); }
+.cy-durum-btn.iletildi, .cy-durum-btn.iletildi:hover { background: rgba(0, 186, 124, 0.16); border: 1px solid rgba(0, 186, 124, 0.5); color: #2fcf93; cursor: default; }
+.cy-durum-btn:disabled { opacity: .75; cursor: default; }

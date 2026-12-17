@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { LogOut, Sun, Moon, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { PANEL_URL, PANEL_AYARLAR, PANEL_LOGIN } from '../ssoConfig';
+import { PANEL_HUB, PANEL_AYARLAR, PANEL_LOGIN } from '../ssoConfig';
 
 /*
  * [PROFIL PILL] Panel/GörüntüX profil hapının CY karşılığı — footer'da ("MŞ'nin Tensipleriyle..." satırı),
@@ -12,7 +12,7 @@ import { PANEL_URL, PANEL_AYARLAR, PANEL_LOGIN } from '../ssoConfig';
  * Kimlik useAuth() (SSO çerezi).
  */
 export default function ProfilePill() {
-  const { username, cokProgram, logout } = useAuth();
+  const { username, logout } = useAuth();
   const [open, setOpen] = useState(false);   // pill akordiyonu açık mı
   const [gear, setGear] = useState(false);   // dişli alt-menüsü açık mı
   const [dark, setDark] = useState(() => {
@@ -87,15 +87,13 @@ export default function ProfilePill() {
           </div>
         </div>
 
-        {cokProgram && (
-          <>
-            <span className="pp-sep" />
-            {/* [PANEL LOGOSU] panel.rgmedya.tr'nin mavi 4-kare logosu (assets/logos/panel.svg birebir). */}
-            <a className="pp-item pp-panel" href={PANEL_URL} title="Panel" aria-label="Panel">
-              <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><rect x="4" y="4" width="18" height="18" rx="5" fill="#1d9bf0" /><rect x="26" y="4" width="18" height="18" rx="5" fill="#1d9bf0" opacity="0.5" /><rect x="4" y="26" width="18" height="18" rx="5" fill="#1d9bf0" opacity="0.5" /><rect x="26" y="26" width="18" height="18" rx="5" fill="#1d9bf0" /></svg>
-            </a>
-          </>
-        )}
+        {/* [PANEL BUTONU] Her oturumda göster (tek-uygulamalı da) -> portala kısayol; PANEL_HUB (?hub=1) ile
+            oto-yönlendirme atlanır, atanmamış uygulamalar silik kart olarak görünür. */}
+        <span className="pp-sep" />
+        {/* [PANEL LOGOSU] panel.rgmedya.tr'nin mavi 4-kare logosu (assets/logos/panel.svg birebir). */}
+        <a className="pp-item pp-panel" href={PANEL_HUB} title="Panel" aria-label="Panel">
+          <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><rect x="4" y="4" width="18" height="18" rx="5" fill="#1d9bf0" /><rect x="26" y="4" width="18" height="18" rx="5" fill="#1d9bf0" opacity="0.5" /><rect x="4" y="26" width="18" height="18" rx="5" fill="#1d9bf0" opacity="0.5" /><rect x="26" y="26" width="18" height="18" rx="5" fill="#1d9bf0" /></svg>
+        </a>
 
         <span className="pp-sep" />
         <button type="button" className="pp-item pp-cikis" title="Çıkış yap" aria-label="Çıkış" onClick={cikis}>

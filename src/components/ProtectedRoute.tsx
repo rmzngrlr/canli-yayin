@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { PANEL_LOGIN, PANEL_URL } from '../ssoConfig';
+import { PANEL_LOGIN, PANEL_URL, PANEL_TALEP } from '../ssoConfig';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -19,23 +19,58 @@ const CY_LOGO = (
 
 // [ERİŞİM YOK] Yalnız UYGULAMA-izni (p_cy) durumu CY'de gösterilir — CY logolu ince-kart.
 // Hesap seviyesi durumlar (kilit/onay) burada DEĞİL: tek ekran panelde (aşağıda panele redirect).
-const ErisimYok: React.FC = () => (
-  <div className="cy-durum">
-    <div className="cy-durum-kart">
-      {CY_LOGO}
-      <div className="cy-durum-rozet">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><line x1="5.6" y1="5.6" x2="18.4" y2="18.4" /></svg>
-        <span>Erişim izni yok</span>
+// "Yöneticiden talep et" -> panele çapraz-origin POST (SSO çerezi .rgmedya.tr'de ortak); admin p_cy açınca
+// (AuthContext poll'ü canliErisim'i günceller) ekran açılır.
+const ErisimYok: React.FC = () => {
+  const [talep, setTalep] = useState<'idle' | 'gonderiliyor' | 'iletildi'>('idle');
+  const talepEt = () => {
+    if (talep !== 'idle') return;
+    setTalep('gonderiliyor');
+    fetch(PANEL_TALEP, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app: 'cy' }),
+    })
+      .then((r) => r.json())
+      .then((j) => setTalep(j && j.ok ? 'iletildi' : 'idle'))
+      .catch(() => setTalep('idle'));
+  };
+  return (
+    <div className="cy-durum">
+      <div className="cy-durum-kart">
+        {CY_LOGO}
+        <div className="cy-durum-rozet">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><line x1="5.6" y1="5.6" x2="18.4" y2="18.4" /></svg>
+          <span>Erişim izni yok</span>
+        </div>
+        <p className="cy-durum-baslik">Canlı Yayın erişiminiz yok</p>
+        <p className="cy-durum-aciklama">Bu hesabın Canlı Yayın kullanma izni şu an kapalı.<br />Yöneticinize açma talebi gönderebilirsiniz.</p>
+        <button
+          type="button"
+          className={'cy-durum-btn' + (talep === 'iletildi' ? ' iletildi' : '')}
+          onClick={talepEt}
+          disabled={talep !== 'idle'}
+        >
+          {talep === 'iletildi' ? (
+            'Talebiniz iletildi ✓'
+          ) : talep === 'gonderiliyor' ? (
+            'Gönderiliyor…'
+          ) : (
+            <>
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg>
+              Yöneticiden talep et
+            </>
+          )}
+        </button>
+        <a className="cy-durum-btn ghost" href={PANEL_URL}>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 5 5 12 12 19" /></svg>
+          Panele dön
+        </a>
       </div>
-      <p className="cy-durum-baslik">Canlı Yayın erişiminiz yok</p>
-      <p className="cy-durum-aciklama">Bu hesabın Canlı Yayın kullanma izni şu an kapalı.<br />Erişim için yöneticinize başvurun.</p>
-      <a className="cy-durum-btn" href={PANEL_URL}>
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 5 5 12 12 19" /></svg>
-        Panele dön
-      </a>
     </div>
-  </div>
-);
+  );
+};
 
 // Kısa geçiş mesajı (yükleniyor / panele yönlendiriliyor) — token-stilli ortalı ekran.
 const CyMesaj: React.FC<{ metin: string }> = ({ metin }) => (
