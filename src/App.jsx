@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Dashboard from './pages/Dashboard';
+import { kurGlobalTooltip } from './utils/globalTooltip';
 
 function App() {
+  // [TOOLTIP] Tema-uyumlu özel tooltip motorunu bir kez kur (native 'title' yerine); panel/GX ile aynı davranış.
+  useEffect(() => kurGlobalTooltip(), []);
   return (
     <AuthProvider>
       <BrowserRouter>
