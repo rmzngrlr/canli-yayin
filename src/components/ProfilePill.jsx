@@ -1,16 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Maximize, Minimize, LogOut, Sun, Moon, SlidersHorizontal } from 'lucide-react';
+import { LogOut, Sun, Moon, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { PANEL_URL, PANEL_AYARLAR, PANEL_LOGIN } from '../ssoConfig';
 
 /*
  * [PROFIL PILL] Panel/GörüntüX profil hapının CY karşılığı — footer'da ("MŞ'nin Tensipleriyle..." satırı),
  * SOLDA ama SAĞA doğru açılır (buton solda, menü sağına genişler). Yapı GörüntüX ile aynı:
- *   [ad+avatar] → [Panel (>=2 program)] · [dişli → alt-menü: Hesap ayarları + Tema + Tam ekran] · [Çıkış]
+ *   [ad+avatar] → [Panel (>=2 program)] · [dişli → alt-menü: Hesap ayarları + Tema] · [Çıkış]
  * Admin/Yönetim butonu KALDIRILDI (panel.rgmedya.tr'de admin zaten var). Tema = data-theme + localStorage 'theme'
- * (index.html ile aynı anahtar). Tam ekran ControlPanel'den prop ile sürülür. Kimlik useAuth() (SSO çerezi).
+ * (index.html ile aynı anahtar). Tam ekran buraya DEĞİL, ControlPanel başlığına (Kapat'ın soluna) taşındı.
+ * Kimlik useAuth() (SSO çerezi).
  */
-export default function ProfilePill({ isFullscreen, onToggleFullscreen }) {
+export default function ProfilePill() {
   const { username, cokProgram, logout } = useAuth();
   const [open, setOpen] = useState(false);   // pill akordiyonu açık mı
   const [gear, setGear] = useState(false);   // dişli alt-menüsü açık mı
@@ -78,17 +79,8 @@ export default function ProfilePill({ isFullscreen, onToggleFullscreen }) {
           </button>
           <div className={`pp-ayar-menu ${gear ? 'open' : ''}`}>
             {/* [CY SIRA] footer'da YUKARI açılır -> Hesap ayarları ÜSTTE, Tema EN ALTTA (dişliye en yakın);
-                böylece dişliden-dışa sıra (Tema, Tam ekran, Ayarlar) panel'lerle tutarlı kalır. */}
+                böylece dişliden-dışa sıra (Tema, Ayarlar) panel'lerle tutarlı kalır. Tam ekran panel başlığına taşındı. */}
             <a className="pp-item" href={PANEL_AYARLAR} title="Hesap ayarları" aria-label="Hesap ayarları"><SlidersHorizontal size={17} /></a>
-            <button
-              type="button"
-              className="pp-item"
-              title={isFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran'}
-              aria-label="Tam ekran"
-              onClick={() => { if (onToggleFullscreen) onToggleFullscreen(); setGear(false); }}
-            >
-              {isFullscreen ? <Minimize size={17} /> : <Maximize size={17} />}
-            </button>
             <button type="button" className="pp-item" title="Temayı değiştir" aria-label="Tema" onClick={temaDegis}>
               {dark ? <Sun size={17} /> : <Moon size={17} />}
             </button>

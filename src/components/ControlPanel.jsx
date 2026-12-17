@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Tv, Check, ChevronDown } from 'lucide-react';
+import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Tv, Check, ChevronDown, Maximize, Minimize } from 'lucide-react';
 import ProfilePill from './ProfilePill';
 import { parseStreamUrl } from '../utils/stream';
 import { PRESET_CHANNELS, resolveChannel } from '../utils/channels';
@@ -187,7 +187,16 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
       <div className="panel-header">
         <h2><MonitorPlay size={24} /> Yayın Yönetimi</h2>
         <div className="header-actions" style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
-          {/* [PROFIL PILL] footer'a taşındı ("MŞ'nin Tensipleriyle" satırı); header'da yalnız Kapat kalır. */}
+          {/* [TAM EKRAN] Paneli (tüm sayfayı) tam ekran yap/çık — Kapat'ın HEMEN SOLUNDA.
+              Durum + toggle bu bileşende (isFullscreen/toggleFullscreen); profil hapından buraya taşındı. */}
+          <button
+            className="icon-btn"
+            onClick={toggleFullscreen}
+            title={isFullscreen ? 'Tam Ekrandan Çık' : 'Paneli Tam Ekran Yap'}
+            aria-label="Tam ekran"
+          >
+            {isFullscreen ? <Minimize size={24} /> : <Maximize size={24} />}
+          </button>
           <button className="close-btn" onClick={onClose} title="Paneli Kapat">
             <X size={24} />
           </button>
@@ -330,8 +339,9 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
       </div>{/* /panel-scroll */}
 
       <div className="panel-footer">
-        {/* [PROFIL PILL] Solda, sağa doğru açılır (GörüntüX hapı; dişli→alt-menü: ayarlar+tema+tam-ekran). */}
-        <ProfilePill isFullscreen={isFullscreen} onToggleFullscreen={toggleFullscreen} />
+        {/* [PROFIL PILL] Solda, sağa doğru açılır (GörüntüX hapı; dişli→alt-menü: ayarlar+tema).
+            Tam ekran buraya DEĞİL, panel başlığına (Kapat'ın soluna) taşındı. */}
+        <ProfilePill />
         <p className="pf-kredi">MŞ'nin Tensipleriyle...</p>
       </div>
     </div>
