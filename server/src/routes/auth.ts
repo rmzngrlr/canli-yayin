@@ -112,10 +112,9 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
         if (isAdmin || (r0 && r0.p_gx)) _np++;
         if (isAdmin) _np++;
         const cokProgram = _np >= 2;
-        // [KVKK KAPSAM] Onay kapsamı "<sürüm>|<apps>" -> "|" sonrası uygulama kümesi. "cy" üye mi?
-        const _kvkkKap: string = (r0 && r0.kvkk_kapsam) ? String(r0.kvkk_kapsam) : '';
-        const _kvkkApps: string[] = _kvkkKap.includes('|') ? _kvkkKap.split('|')[1].split(',').filter(Boolean) : [];
-        const kvkkCyOk: boolean = _kvkkApps.includes('cy');
+        // [KVKK] Onay VERİLMİŞ mi (kvkk_onay>0) yeter; atanmış uygulama kümesine BAKILMAZ (yeni uygulama
+        // atanması re-onay tetiklemez). Metin sürümünü PANEL zorlar. kvkk_onay=0 -> panele (onay modalı).
+        const kvkkOk: boolean = !!(r0 && r0.kvkk_onay);
         // [FAZ 5d] Efektif Canlı Yayın erişimi. Bayrak KAPALIYKEN daima true (BİREBİR eski davranış);
         // açıkken: admin -> true; kilitli/onaysız/p_cy=0 -> false + sebep. Frontend buna göre
         // "erişim yok" ekranı gösterir (401/login döngüsü yok).
@@ -126,10 +125,9 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
             else if (r0 && !(r0.approved === null || r0.approved)) { canliErisim = false; erisimRed = 'pending'; }
             // CY izni YOKSA -> in-app "erişim yok" (pcy). KVKK kapsamından ÖNCE: CY'si olmayana CY onayı sordurmayız.
             else if (!r0 || !r0.p_cy) { canliErisim = false; erisimRed = 'pcy'; }
-            // [KVKK] Onay kapsamı panel tarafından "<sürüm>|<apps>" yazılır (kvkk_kapsam). Buraya ulaşan kullanıcının
-            // p_cy'si VAR; "cy" onay kapsamında değilse (CY yeni atandı ya da hiç onaylanmadı) -> panele (onay modalı).
-            // CY yalnız "cy" UYGULAMA üyeliğini denetler; metin sürümünü PANEL zorlar. Admin muaf (dıştaki !isAdmin).
-            else if (!kvkkCyOk) { canliErisim = false; erisimRed = 'kvkk'; }
+            // [KVKK] Buraya ulaşan kullanıcının p_cy'si VAR. Hiç onaylamadıysa (kvkk_onay=0) -> panele (onay modalı).
+            // Yeni uygulama ataması re-onay TETİKLEMEZ (uygulama kümesine bakılmaz); metin sürümünü PANEL zorlar.
+            else if (!kvkkOk) { canliErisim = false; erisimRed = 'kvkk'; }
         }
         res.json({ username, isAdmin, canliErisim, erisimRed, cokProgram, izinZorunlu: CY_IZIN_ZORUNLU });
     } catch (error) {
