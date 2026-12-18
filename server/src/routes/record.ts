@@ -17,6 +17,10 @@ const MAX_SECONDS = Math.max(10, parseInt(process.env.REC_MAX_SECONDS || '7200',
 const MAX_CONCURRENT = Math.max(1, parseInt(process.env.REC_MAX_CONCURRENT || '2', 10) || 2);   // aynı anda en çok kayıt
 const TTL_MS = Math.max(60000, parseInt(process.env.REC_TTL_MS || '600000', 10) || 600000);     // bitmiş klip bu süre sonra silinir (varsayılan 10 dk)
 const RESOLVE_TIMEOUT_MS = 20000;                                                               // yt-dlp çözümleme tavanı
+// [YOUTUBE COOKIE] Sunucu IP'sinden YouTube anonim client'ları "bot" kapısına takılıyor (LOGIN_REQUIRED).
+// Tek güvenilir çözüm: giriş yapılmış bir hesabın cookies.txt'i -> yt-dlp --cookies. Dosya YOKSA no-op
+// (eski davranış). ⚠Gizli: asla commit'lenmez; tercihen tek-kullanımlık (throwaway) Google hesabı.
+const YT_COOKIES = process.env.YT_COOKIES || '';
 const REC_DIR = process.env.REC_DIR || path.join(os.tmpdir(), 'cy-rec');
 try { fs.mkdirSync(REC_DIR, { recursive: true }); } catch { /* yoksay */ }
 
@@ -112,9 +116,14 @@ function ytDlpHls(videoId: string): Promise<{ url: string | null; tani: string }
   return new Promise((resolve) => {
     let out = '', err = '', done = false;
     const fin = (url: string | null, tani: string) => { if (!done) { done = true; resolve({ url, tani }); } };
+    const cookieli = !!(YT_COOKIES && fs.existsSync(YT_COOKIES));
+    const args = ['-g', '--no-warnings', '--no-playlist'];
+    if (cookieli) args.push('--cookies', YT_COOKIES);                                              // cookie varsa bot-gate aşılır
+    else args.push('--extractor-args', 'youtube:player_client=web_safari,mweb,tv');                // yoksa client numaralarını dene
+    args.push('-f', 'best', `https://www.youtube.com/watch?v=${videoId}`);
     let yt: ChildProcess;
     try {
-      yt = spawn('yt-dlp', ['-g', '--no-warnings', '--no-playlist', '--extractor-args', 'youtube:player_client=web_safari,mweb,tv', '-f', 'best', `https://www.youtube.com/watch?v=${videoId}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+      yt = spawn('yt-dlp', args, { stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) { fin(null, 'yok(' + (e as Error).message + ')'); return; }
     const to = setTimeout(() => { try { yt.kill('SIGKILL'); } catch { /* yoksay */ } fin(null, 'zaman-aşımı'); }, RESOLVE_TIMEOUT_MS);
     if (yt.stdout) yt.stdout.on('data', (d) => { out += String(d); });
@@ -123,8 +132,8 @@ function ytDlpHls(videoId: string): Promise<{ url: string | null; tani: string }
     yt.on('close', (code) => {
       clearTimeout(to);
       const u = out.split('\n').map((s) => s.trim()).filter(Boolean);
-      if (code === 0 && u.length > 0) fin(u[0], 'OK');
-      else fin(null, (err.trim() || `çıkış ${code}`).replace(/\s+/g, ' ').slice(-260));
+      if (code === 0 && u.length > 0) fin(u[0], cookieli ? 'OK(cookie)' : 'OK');
+      else fin(null, (cookieli ? 'cookie-modu: ' : 'cookie-YOK: ') + (err.trim() || `çıkış ${code}`).replace(/\s+/g, ' ').slice(-240));
     });
   });
 }
@@ -218,14 +227,17 @@ router.post('/start', authenticate, requirePcy, async (req: AuthRequest, res: Re
 
   if (type === 'youtube') {
     if (!videoId || !/^[\w-]{11}$/.test(videoId)) { res.status(400).json({ error: 'Geçersiz YouTube video id.' }); return; }
-    // Canlı HLS manifest'ini ÖNCE InnerTube (bot-algılanmaz), olmazsa yt-dlp ile çöz — iş kaydını
-    // ancak URL bulununca oluştur (çözümleme ~1-3 sn; iptal yarışı olmaz).
-    const it = await ytHlsManifest(videoId);
-    let hls = it.url;
+    // Canlı HLS manifest'ini çöz. Cookie varsa InnerTube anonim denemesini ATLA (nasılsa LOGIN_REQUIRED)
+    // ve doğrudan yt-dlp --cookies'e git. Cookie yoksa InnerTube (bot-algılanmaz) -> yt-dlp sırası.
+    // İş kaydı ancak URL bulununca oluşturulur (iptal yarışı olmaz).
+    const cookieVarMi = !!(YT_COOKIES && fs.existsSync(YT_COOKIES));
+    let hls: string | null = null;
+    let itTani = cookieVarMi ? 'atlandı(cookie modu)' : '';
+    if (!cookieVarMi) { const it = await ytHlsManifest(videoId); hls = it.url; itTani = it.tani; }
     let ytdlpTani = 'denenmedi';
     if (!hls) { const yd = await ytDlpHls(videoId); hls = yd.url; ytdlpTani = yd.tani; }
     if (!hls) {
-      const sebep = `InnerTube[${it.tani}] · yt-dlp[${ytdlpTani}]`;
+      const sebep = `InnerTube[${itTani}] · yt-dlp[${ytdlpTani}]`;
       console.warn(`[record] YouTube çözülemedi ${videoId}: ${sebep}`);
       res.status(502).json({ error: `YouTube canlı akışı çözülemedi. Sebep → ${sebep}` });
       return;

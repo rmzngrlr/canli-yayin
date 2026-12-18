@@ -49,6 +49,12 @@ services:
       - NODE_TLS_REJECT_UNAUTHORIZED=0
       # YouTube kanallarının canlı yayınını güvenilir bulmak için Data API anahtarı.
       - YOUTUBE_API_KEY=${YOUTUBE_API_KEY:-}
+      # [TEMİZ KAYIT - YOUTUBE COOKIE] Sunucu IP'sinden YouTube "bot" kapısına takılıyor; klip kaydı için
+      # giriş yapılmış bir hesabın cookies.txt'i şart. Aşağıdaki env + volume'u AÇ (uncomment), host'taki
+      # cookies.txt'i mount et. ⚠Dosya gizli: repoya KOYMA; tercihen throwaway Google hesabı.
+      - YT_COOKIES=${YT_COOKIES:-}
+    # volumes:
+    #   - /opt/cy-secrets/youtube-cookies.txt:/app/cookies/youtube.txt:ro
 
   # 3. React Frontend Kutusu (Nginx)
   frontend:
