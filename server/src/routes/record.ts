@@ -1,4 +1,4 @@
-// [TEMİZ KAYIT] Sunucu-taraflı canlı yayın klibi: başlat/durdur modeli, 15 dk güvenlik tavanı.
+// [TEMİZ KAYIT] Sunucu-taraflı canlı yayın klibi: başlat/durdur modeli, 2 saat güvenlik tavanı.
 // HLS  -> ffmpeg -c copy (remux, CPU hafif). YouTube -> yt-dlp ile canlı akış URL'si çözülüp aynı ffmpeg.
 // Overlay yok -> "temiz" .mp4. İş kaydı in-memory (jobs); eşzamanlılık limiti + TTL temizliği ile disk
 // korunur. Kimlik: authenticate (Bearer/SSO) + requirePcy (CY erişim kapısı) — admin daima geçer.
@@ -13,7 +13,7 @@ import { authenticate, requirePcy, AuthRequest } from '../middleware/authMiddlew
 const router = Router();
 
 // --- Ayarlar (env ile override edilebilir) ---
-const MAX_SECONDS = Math.max(10, parseInt(process.env.REC_MAX_SECONDS || '900', 10) || 900);    // güvenlik tavanı (varsayılan 15 dk)
+const MAX_SECONDS = Math.max(10, parseInt(process.env.REC_MAX_SECONDS || '7200', 10) || 7200);   // güvenlik tavanı (varsayılan 2 saat; kaçak kaydı önler)
 const MAX_CONCURRENT = Math.max(1, parseInt(process.env.REC_MAX_CONCURRENT || '2', 10) || 2);   // aynı anda en çok kayıt
 const TTL_MS = Math.max(60000, parseInt(process.env.REC_TTL_MS || '600000', 10) || 600000);     // bitmiş klip bu süre sonra silinir (varsayılan 10 dk)
 const RESOLVE_TIMEOUT_MS = 20000;                                                               // yt-dlp çözümleme tavanı

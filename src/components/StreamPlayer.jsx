@@ -619,7 +619,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
 
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           {/* [TEMİZ KAYIT] Kayıt düğmesi: yalnız yayındaki hücrede. Bas → başlat, tekrar bas → durdur
-              (sunucu .mp4 verir, 15 dk güvenlik tavanı). Kayıtta kırmızı kare + mm:ss sayaç. */}
+              (sunucu .mp4 verir, 2 saat güvenlik tavanı). Kayıtta kırmızı kare + mm:ss sayaç. */}
           {isLiveNow && (
             <>
               {recState === 'recording' && (
