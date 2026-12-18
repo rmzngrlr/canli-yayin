@@ -136,8 +136,8 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     else if (recState === 'idle') recBaslat();
   };
 
-  // Hata mesajını birkaç saniye sonra temizle.
-  useEffect(() => { if (!recErr) return; const t = setTimeout(() => setRecErr(''), 4000); return () => clearTimeout(t); }, [recErr]);
+  // Hata mesajını bir süre tut (tanı mesajı uzun olabilir; okunacak/ekran-görüntüsü alınacak kadar).
+  useEffect(() => { if (!recErr) return; const t = setTimeout(() => setRecErr(''), 12000); return () => clearTimeout(t); }, [recErr]);
 
   // Bileşen sökülürse (düzen değişimi) süren kaydı sunucuda da durdur (orphan olmasın).
   useEffect(() => {
