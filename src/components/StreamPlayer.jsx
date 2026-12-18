@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Maximize2, Minimize2, Volume2, VolumeX, Expand, Shrink, ChevronLeft, ChevronRight, Circle, Square } from 'lucide-react';
 import { getEmbedUrl } from '../utils/stream';
-import { useAuth } from '../context/AuthContext';
-import { authHeader } from '../ssoConfig';
 import Hls from 'hls.js';
 
 // [TEMİZ KAYIT] mm:ss biçimi (süre göstergesi).
@@ -42,92 +40,66 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
   const liveCbRef = useRef(null);
   const touchRef = useRef(null);
 
-  // [TEMİZ KAYIT] Sunucu-taraflı klip (başlat/durdur). recState: 'idle'|'starting'|'recording'|'stopping'.
-  const { token } = useAuth();
-  const tokenRef = useRef(token); tokenRef.current = token;
+  // [TEMİZ KAYIT] SERVERLESS klip: GörüntüX eklentisi videoyu captureStream+MediaRecorder ile kaydeder,
+  // chrome.downloads ile indirir (İndirilenler/"CY Kayıt"). HLS=CY üst-frame videosu; YouTube=embed iframe
+  // videosu (eklenti iframe İÇİNDE çalıştığından same-origin -> temiz, YouTube bot-gate YOK). Sayfa yalnız
+  // window.postMessage ile tetikler; durum CY_REC_STATUS ile geri gelir. recState: idle|starting|recording|stopping.
   const [recState, setRecState] = useState('idle');
   const [recSec, setRecSec] = useState(0);
   const [recErr, setRecErr] = useState('');
-  const recRef = useRef({ jobId: null, tick: null, poll: null, adHint: 'kayit.mp4' });
+  const [extVar, setExtVar] = useState(false);           // GörüntüX eklentisi kurulu mu (gösterge + kayıt kapısı)
+  const recRef = useRef({ recId: null, tick: null, baslaTimer: null });
+  const recStateRef = useRef(recState); recStateRef.current = recState;
+
+  // Eklenti varlığı: bridge.js <html data-x-rapor-version="..."> yazar (CY dahil her sayfada). Attribute
+  // async yazıldığı için ilk ~2.5 sn yoklanır + MutationObserver ile izlenir.
+  useEffect(() => {
+    const oku = () => !!document.documentElement.getAttribute('data-x-rapor-version');
+    if (oku()) setExtVar(true);
+    let n = 0;
+    const iv = setInterval(() => { n++; if (oku()) setExtVar(true); if (oku() || n >= 12) clearInterval(iv); }, 220);
+    let mo = null;
+    try {
+      mo = new MutationObserver(() => setExtVar(oku()));
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-x-rapor-version'] });
+    } catch { /* yoksay */ }
+    return () => { clearInterval(iv); if (mo) { try { mo.disconnect(); } catch { /* yoksay */ } } };
+  }, []);
 
   const recTemizle = () => {
     const r = recRef.current;
     if (r.tick) { clearInterval(r.tick); r.tick = null; }
-    if (r.poll) { clearInterval(r.poll); r.poll = null; }
+    if (r.baslaTimer) { clearTimeout(r.baslaTimer); r.baslaTimer = null; }
+    try { if (videoRef.current) videoRef.current.removeAttribute('data-cy-rec'); } catch { /* yoksay */ }
   };
-  const recSifirla = () => { recTemizle(); recRef.current.jobId = null; setRecState('idle'); setRecSec(0); };
+  const recSifirla = () => { recTemizle(); recRef.current.recId = null; setRecState('idle'); setRecSec(0); };
 
-  const recDosyaAdi = () => {
-    const temiz = String(label || streamKey || 'kayit')
-      .toLowerCase()
-      .replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u')
-      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'kayit';
-    const d = new Date(); const p = (n) => String(n).padStart(2, '0');
-    return `${temiz}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.mp4`;
-  };
-
-  const recIndir = async (jobId, adHint) => {
-    try {
-      const resp = await fetch(`/api/record/file/${jobId}`, { credentials: 'same-origin', headers: authHeader(tokenRef.current) });
-      if (!resp.ok) return;
-      const blob = await resp.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = adHint || 'kayit.mp4';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-    } catch { /* sessiz */ }
-  };
-
-  // Kayıt durumunu yokla: done -> indir + sıfırla; error/aborted -> sıfırla (+hata).
-  const recDurumYokla = async () => {
-    const r = recRef.current;
-    if (!r.jobId) return;
-    try {
-      const resp = await fetch(`/api/record/status/${r.jobId}`, { credentials: 'same-origin', headers: authHeader(tokenRef.current) });
-      if (!resp.ok) { recSifirla(); return; }   // 404/410 -> bitmiş/temizlenmiş say
-      const d = await resp.json();
-      if (d.status === 'done') { const jid = r.jobId, ad = r.adHint; recSifirla(); recIndir(jid, ad); }
-      else if (d.status === 'error' || d.status === 'aborted') { if (d.status === 'error') setRecErr(d.error || 'Kayıt alınamadı'); recSifirla(); }
-      // recording/finalizing -> devam
-    } catch { /* ağ hatası: sonraki yoklamada tekrar */ }
-  };
-
-  const recBaslat = async () => {
+  const recBaslat = () => {
     if (recState !== 'idle') return;
+    if (!extVar) { setRecErr('Kayıt için GörüntüX eklentisi gerekli (Chrome masaüstü).'); return; }
     setRecErr(''); setRecState('starting');
-    recRef.current.adHint = recDosyaAdi();
-    const body = streamType === 'youtube'
-      ? { type: 'youtube', videoId: youtubeVideoId, label: label || streamKey }
-      : { type: 'hls', url: streamUrl, label: label || streamKey };
+    const recId = `cy_${streamKey}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    recRef.current.recId = recId;
+    const mode = streamType === 'youtube' ? 'youtube' : 'hls';
+    // HLS: eklentinin ÜST-frame'de DOĞRU videoyu bulması için işaretle (duvarda çok hücre olabilir).
+    if (mode === 'hls') { try { if (videoRef.current) videoRef.current.setAttribute('data-cy-rec', recId); } catch { /* yoksay */ } }
     try {
-      const resp = await fetch('/api/record/start', {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', ...authHeader(tokenRef.current) },
-        body: JSON.stringify(body),
-      });
-      const d = await resp.json().catch(() => ({}));
-      if (!resp.ok || !d.jobId) { setRecErr(d.error || 'Kayıt başlatılamadı'); setRecState('idle'); return; }
-      recRef.current.jobId = d.jobId;
-      setRecSec(0); setRecState('recording');
-      recRef.current.tick = setInterval(() => setRecSec((s) => s + 1), 1000);
-      recRef.current.poll = setInterval(recDurumYokla, 4000);
-    } catch { setRecErr('Sunucuya ulaşılamadı'); setRecState('idle'); }
+      window.postMessage({ type: 'CY_REC_START', recId, mode, videoId: youtubeVideoId || '', url: streamUrl || '', ad: label || streamKey || 'kayit' }, '*');
+    } catch { setRecErr('Eklenti tetiklenemedi.'); recSifirla(); return; }
+    // 'started' gelmezse (video oynatılmıyor / hedef bulunamadı) kullanıcıyı 'starting'de bırakma.
+    recRef.current.baslaTimer = setTimeout(() => {
+      if (recRef.current.recId === recId && recStateRef.current !== 'recording') {
+        setRecErr('Eklenti yanıt vermedi — yayın oynatılıyor mu? (YouTube için akışı başlatıp tekrar dene)');
+        recSifirla();
+      }
+    }, 8000);
   };
 
-  const recDurdur = async () => {
+  const recDurdur = () => {
     const r = recRef.current;
-    if (recState !== 'recording' || !r.jobId) return;
+    if (recState !== 'recording' || !r.recId) return;
     setRecState('stopping');
-    if (r.poll) clearInterval(r.poll);
-    r.poll = setInterval(recDurumYokla, 800);   // finalize hızlı -> sık yokla
-    try {
-      await fetch('/api/record/stop', {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', ...authHeader(tokenRef.current) },
-        body: JSON.stringify({ jobId: r.jobId }),
-      });
-    } catch { /* yoksay; poll durumu yine toplar */ }
+    try { window.postMessage({ type: 'CY_REC_STOP', recId: r.recId }, '*'); } catch { /* yoksay; done/err durumu yine gelir */ }
   };
 
   const recTikla = (e) => {
@@ -136,23 +108,38 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     else if (recState === 'idle') recBaslat();
   };
 
-  // Hata mesajını bir süre tut (tanı mesajı uzun olabilir; okunacak/ekran-görüntüsü alınacak kadar).
+  // Eklentiden kayıt durumu (bridge -> window.postMessage CY_REC_STATUS: started|done|error).
+  useEffect(() => {
+    const onMsg = (ev) => {
+      if (ev.source !== window) return;
+      const d = ev.data;
+      if (!d || d.type !== 'CY_REC_STATUS' || !recRef.current.recId || d.recId !== recRef.current.recId) return;
+      if (d.durum === 'started') {
+        if (recRef.current.baslaTimer) { clearTimeout(recRef.current.baslaTimer); recRef.current.baslaTimer = null; }
+        setRecSec(0); setRecState('recording');
+        if (recRef.current.tick) clearInterval(recRef.current.tick);
+        recRef.current.tick = setInterval(() => setRecSec((s) => s + 1), 1000);
+      } else if (d.durum === 'done') {
+        recSifirla();   // dosya eklenti tarafından indirildi (İndirilenler/"CY Kayıt")
+      } else if (d.durum === 'error') {
+        setRecErr(d.mesaj || 'Kayıt alınamadı.'); recSifirla();
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+
+  // Hata mesajını bir süre tut (tanı mesajı uzun olabilir; okunacak kadar).
   useEffect(() => { if (!recErr) return; const t = setTimeout(() => setRecErr(''), 12000); return () => clearTimeout(t); }, [recErr]);
 
-  // Bileşen sökülürse (düzen değişimi) süren kaydı sunucuda da durdur (orphan olmasın).
+  // Bileşen sökülürse (düzen değişimi) süren kaydı durdur (orphan olmasın).
   useEffect(() => {
     return () => {
       const r = recRef.current;
-      recTemizle();
-      if (r.jobId) {
-        try {
-          fetch('/api/record/stop', {
-            method: 'POST', credentials: 'same-origin', keepalive: true,
-            headers: { 'Content-Type': 'application/json', ...authHeader(tokenRef.current) },
-            body: JSON.stringify({ jobId: r.jobId }),
-          });
-        } catch { /* yoksay */ }
+      if (r.recId && (recStateRef.current === 'recording' || recStateRef.current === 'starting')) {
+        try { window.postMessage({ type: 'CY_REC_STOP', recId: r.recId }, '*'); } catch { /* yoksay */ }
       }
+      recTemizle();
     };
   }, []);
 
@@ -618,9 +605,9 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
         </div>
 
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-          {/* [TEMİZ KAYIT] Kayıt düğmesi: yalnız yayındaki hücrede. Bas → başlat, tekrar bas → durdur
-              (sunucu .mp4 verir, 2 saat güvenlik tavanı). Kayıtta kırmızı kare + mm:ss sayaç. */}
-          {isLiveNow && (
+          {/* [TEMİZ KAYIT] Kayıt düğmesi: yalnız yayındaki hücrede + eklenti varken. Bas → başlat, tekrar bas →
+              durdur (eklenti temiz .webm verir; HD için odak/solo'da kaydet). Kayıtta kırmızı kare + mm:ss sayaç. */}
+          {isLiveNow && extVar && (
             <>
               {recState === 'recording' && (
                 <span className="rec-timer" style={{ color: '#ff5a5a', fontSize: '0.72rem', fontWeight: 700, textShadow: '0 1px 2px #000', whiteSpace: 'nowrap' }}>
@@ -685,6 +672,18 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
               {isFocused ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
             </button>
           )}
+
+          {/* [EKLENTİ GÖSTERGESİ] Kayıt GörüntüX eklentisiyle yapılır. Yeşil=bağlı (pasif), kırmızı=yok
+              (tık→bilgi). Tam-ekran düğmesinin SOLUNDA (GX'teki ext-status mantığının sade/ikon hali). */}
+          <button
+            onClick={(e) => { e.stopPropagation(); if (!extVar) setRecErr('Kayıt için GörüntüX eklentisi gerekli (Chrome masaüstü).'); }}
+            className={`player-icon-btn cy-ext-dot ${extVar ? 'on' : 'off'}`}
+            title={extVar ? 'GörüntüX eklentisi bağlı — kayıt hazır' : 'GörüntüX eklentisi yok — kayıt için gerekli'}
+            aria-label={extVar ? 'Eklenti bağlı' : 'Eklenti yok'}
+            style={{ cursor: extVar ? 'default' : 'pointer' }}
+          >
+            <span className="cy-ext-dotmark" />
+          </button>
 
           {canFullscreen && onToggleFullscreen && (
             <button
