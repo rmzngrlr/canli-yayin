@@ -69,6 +69,50 @@ function dosyaAdi(label: string | undefined): string {
   return `${temiz}-${ts}.mp4`;
 }
 
+// [YOUTUBE HLS] Canlı yayının HLS manifest URL'sini çöz. BİRİNCİL: InnerTube player ucu (youtube.ts'in
+// browse/next için kullandığı AYNI quota-free, consent-free, bot-algılanmayan JSON API; curl/yt-dlp bu
+// VPS'te "bot" yiyor). Birden çok client dener (WEB login-gate yerse TVHTML5 gömülü oynatıcı çoğu zaman
+// hlsManifestUrl döndürür). Dönen URL muxed master.m3u8 -> ffmpeg -c copy ile doğrudan kaydedilir.
+async function ytHlsManifest(videoId: string): Promise<string | null> {
+  const clients = [
+    { clientName: 'WEB', clientVersion: '2.20240101.00.00' },
+    { clientName: 'MWEB', clientVersion: '2.20240101.00.00' },
+    { clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER', clientVersion: '2.0' },
+  ];
+  for (const c of clients) {
+    try {
+      const r = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ context: { client: { ...c, hl: 'en', gl: 'US' } }, videoId }),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!r.ok) continue;
+      const text = await r.text();
+      const m = text.match(/"hlsManifestUrl":"([^"]+?\.m3u8[^"]*)"/);
+      if (m) { try { return JSON.parse('"' + m[1] + '"'); } catch { return m[1].replace(/\\u0026/g, '&').replace(/\\\//g, '/'); } }
+    } catch { /* sonraki client */ }
+  }
+  return null;
+}
+
+// [YOUTUBE HLS - YEDEK] yt-dlp ile çöz. Bu VPS'te bot-gate'e takılabilir (web_safari/mweb/tv client'ları
+// bazen aşar). Yalnız InnerTube başarısız olursa denenir.
+function ytDlpHls(videoId: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    let out = '', done = false;
+    const fin = (v: string | null) => { if (!done) { done = true; resolve(v); } };
+    let yt: ChildProcess;
+    try {
+      yt = spawn('yt-dlp', ['-g', '--no-warnings', '--no-playlist', '--extractor-args', 'youtube:player_client=web_safari,mweb,tv', '-f', 'best', `https://www.youtube.com/watch?v=${videoId}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch { fin(null); return; }
+    const to = setTimeout(() => { try { yt.kill('SIGKILL'); } catch { /* yoksay */ } fin(null); }, RESOLVE_TIMEOUT_MS);
+    if (yt.stdout) yt.stdout.on('data', (d) => { out += String(d); });
+    yt.on('error', () => { clearTimeout(to); fin(null); });
+    yt.on('close', (code) => { clearTimeout(to); const u = out.split('\n').map((s) => s.trim()).filter(Boolean); fin(code === 0 && u.length > 0 ? u[0] : null); });
+  });
+}
+
 // ffmpeg'i başlat. stdin ile 'q' gönderip DÜZGÜN kapatabilmek için -nostdin YOK (moov atom yazılır).
 function ffmpegBaslat(job: Job, inputArgs: string[], mapArgs: string[] = []) {
   if (job.iptal) { job.status = 'aborted'; temizlemeyiPlanla(job, 5000); return; }   // çözülürken iptal edildiyse hiç başlatma
@@ -158,37 +202,16 @@ router.post('/start', authenticate, requirePcy, async (req: AuthRequest, res: Re
 
   if (type === 'youtube') {
     if (!videoId || !/^[\w-]{11}$/.test(videoId)) { res.status(400).json({ error: 'Geçersiz YouTube video id.' }); return; }
-    jobs.set(id, job);
-    const watch = `https://www.youtube.com/watch?v=${videoId}`;
-    let yt: ChildProcess;
-    try {
-      yt = spawn('yt-dlp', ['-g', '--no-warnings', '--no-playlist', '-f', 'best', watch], { stdio: ['ignore', 'pipe', 'pipe'] });
-    } catch (e) {
-      job.status = 'error'; job.error = 'yt-dlp başlatılamadı: ' + (e as Error).message; temizlemeyiPlanla(job);
-      res.json({ jobId: id, maxSeconds: MAX_SECONDS }); return;
+    // Canlı HLS manifest'ini ÖNCE InnerTube (bot-algılanmaz), olmazsa yt-dlp ile çöz — iş kaydını
+    // ancak URL bulununca oluştur (çözümleme ~1-3 sn; iptal yarışı olmaz).
+    let hls = await ytHlsManifest(videoId);
+    if (!hls) hls = await ytDlpHls(videoId);
+    if (!hls) {
+      res.status(502).json({ error: 'YouTube canlı akışı çözülemedi. Yayın bitmiş olabilir ya da YouTube sunucu IP’sini bot sayıyor (InnerTube + yt-dlp başarısız).' });
+      return;
     }
-    let out = '', err = '';
-    const ytTimeout = setTimeout(() => { try { yt.kill('SIGKILL'); } catch { /* yoksay */ } }, RESOLVE_TIMEOUT_MS);
-    if (yt.stdout) yt.stdout.on('data', (d) => { out += String(d); });
-    if (yt.stderr) yt.stderr.on('data', (d) => { err = String(d).slice(-500); });
-    yt.on('error', (e) => {
-      clearTimeout(ytTimeout);
-      if (job.status === 'aborted') return;
-      job.status = 'error'; job.error = 'yt-dlp hatası: ' + (e as Error).message; temizlemeyiPlanla(job);
-    });
-    yt.on('close', (code) => {
-      clearTimeout(ytTimeout);
-      if (job.iptal || job.status === 'aborted') { job.status = 'aborted'; temizlemeyiPlanla(job, 5000); return; }
-      const urls = out.split('\n').map((s) => s.trim()).filter(Boolean);
-      if (code !== 0 || urls.length === 0) {
-        job.status = 'error';
-        job.error = 'YouTube akışı çözülemedi (yayın bitmiş ya da erişime kapalı olabilir).' + (err ? ' ' + err : '');
-        temizlemeyiPlanla(job);
-        return;
-      }
-      if (urls.length >= 2) ffmpegBaslat(job, ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '2', '-i', urls[0], '-i', urls[1]], ['-map', '0:v:0', '-map', '1:a:0']);
-      else ffmpegBaslat(job, ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '2', '-i', urls[0]]);
-    });
+    jobs.set(id, job);
+    ffmpegBaslat(job, ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '2', '-i', hls]);
     res.json({ jobId: id, maxSeconds: MAX_SECONDS });
     return;
   }
