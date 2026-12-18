@@ -6,6 +6,7 @@ import proxyRoutes from './routes/proxy';
 import segmentProxyRoutes from './routes/segmentProxy';
 import youtubeRoutes from './routes/youtube';
 import presetChannelRoutes from './routes/presetChannels';
+import recordRoutes from './routes/record';
 import { warmDb } from './db';
 
 dotenv.config();
@@ -21,6 +22,7 @@ app.use('/api/stream-proxy', proxyRoutes);
 app.use('/api/segment-proxy', segmentProxyRoutes);
 app.use('/api/youtube-live', youtubeRoutes);
 app.use('/api/preset-channels', presetChannelRoutes);
+app.use('/api/record', recordRoutes);
 
 app.get('/api/health', (req, res) => {
     res.json({ status: 'ok' });

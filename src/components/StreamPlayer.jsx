@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Maximize2, Minimize2, Volume2, VolumeX, Expand, Shrink, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Maximize2, Minimize2, Volume2, VolumeX, Expand, Shrink, ChevronLeft, ChevronRight, Circle, Square } from 'lucide-react';
 import { getEmbedUrl } from '../utils/stream';
+import { useAuth } from '../context/AuthContext';
+import { authHeader } from '../ssoConfig';
 import Hls from 'hls.js';
+
+// [TEMİZ KAYIT] mm:ss biçimi (süre göstergesi).
+const recMMSS = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 // Reliable same-origin proxy for stream PLAYLISTS whose CDN does not send CORS
 // headers for arbitrary origins (see server/src/routes/proxy.ts). Segments load
@@ -36,6 +41,120 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
   const pollRef = useRef(null);
   const liveCbRef = useRef(null);
   const touchRef = useRef(null);
+
+  // [TEMİZ KAYIT] Sunucu-taraflı klip (başlat/durdur). recState: 'idle'|'starting'|'recording'|'stopping'.
+  const { token } = useAuth();
+  const tokenRef = useRef(token); tokenRef.current = token;
+  const [recState, setRecState] = useState('idle');
+  const [recSec, setRecSec] = useState(0);
+  const [recErr, setRecErr] = useState('');
+  const recRef = useRef({ jobId: null, tick: null, poll: null, adHint: 'kayit.mp4' });
+
+  const recTemizle = () => {
+    const r = recRef.current;
+    if (r.tick) { clearInterval(r.tick); r.tick = null; }
+    if (r.poll) { clearInterval(r.poll); r.poll = null; }
+  };
+  const recSifirla = () => { recTemizle(); recRef.current.jobId = null; setRecState('idle'); setRecSec(0); };
+
+  const recDosyaAdi = () => {
+    const temiz = String(label || streamKey || 'kayit')
+      .toLowerCase()
+      .replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'kayit';
+    const d = new Date(); const p = (n) => String(n).padStart(2, '0');
+    return `${temiz}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.mp4`;
+  };
+
+  const recIndir = async (jobId, adHint) => {
+    try {
+      const resp = await fetch(`/api/record/file/${jobId}`, { credentials: 'same-origin', headers: authHeader(tokenRef.current) });
+      if (!resp.ok) return;
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = adHint || 'kayit.mp4';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch { /* sessiz */ }
+  };
+
+  // Kayıt durumunu yokla: done -> indir + sıfırla; error/aborted -> sıfırla (+hata).
+  const recDurumYokla = async () => {
+    const r = recRef.current;
+    if (!r.jobId) return;
+    try {
+      const resp = await fetch(`/api/record/status/${r.jobId}`, { credentials: 'same-origin', headers: authHeader(tokenRef.current) });
+      if (!resp.ok) { recSifirla(); return; }   // 404/410 -> bitmiş/temizlenmiş say
+      const d = await resp.json();
+      if (d.status === 'done') { const jid = r.jobId, ad = r.adHint; recSifirla(); recIndir(jid, ad); }
+      else if (d.status === 'error' || d.status === 'aborted') { if (d.status === 'error') setRecErr(d.error || 'Kayıt alınamadı'); recSifirla(); }
+      // recording/finalizing -> devam
+    } catch { /* ağ hatası: sonraki yoklamada tekrar */ }
+  };
+
+  const recBaslat = async () => {
+    if (recState !== 'idle') return;
+    setRecErr(''); setRecState('starting');
+    recRef.current.adHint = recDosyaAdi();
+    const body = streamType === 'youtube'
+      ? { type: 'youtube', videoId: youtubeVideoId, label: label || streamKey }
+      : { type: 'hls', url: streamUrl, label: label || streamKey };
+    try {
+      const resp = await fetch('/api/record/start', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...authHeader(tokenRef.current) },
+        body: JSON.stringify(body),
+      });
+      const d = await resp.json().catch(() => ({}));
+      if (!resp.ok || !d.jobId) { setRecErr(d.error || 'Kayıt başlatılamadı'); setRecState('idle'); return; }
+      recRef.current.jobId = d.jobId;
+      setRecSec(0); setRecState('recording');
+      recRef.current.tick = setInterval(() => setRecSec((s) => s + 1), 1000);
+      recRef.current.poll = setInterval(recDurumYokla, 4000);
+    } catch { setRecErr('Sunucuya ulaşılamadı'); setRecState('idle'); }
+  };
+
+  const recDurdur = async () => {
+    const r = recRef.current;
+    if (recState !== 'recording' || !r.jobId) return;
+    setRecState('stopping');
+    if (r.poll) clearInterval(r.poll);
+    r.poll = setInterval(recDurumYokla, 800);   // finalize hızlı -> sık yokla
+    try {
+      await fetch('/api/record/stop', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...authHeader(tokenRef.current) },
+        body: JSON.stringify({ jobId: r.jobId }),
+      });
+    } catch { /* yoksay; poll durumu yine toplar */ }
+  };
+
+  const recTikla = (e) => {
+    e.stopPropagation();
+    if (recState === 'recording') recDurdur();
+    else if (recState === 'idle') recBaslat();
+  };
+
+  // Hata mesajını birkaç saniye sonra temizle.
+  useEffect(() => { if (!recErr) return; const t = setTimeout(() => setRecErr(''), 4000); return () => clearTimeout(t); }, [recErr]);
+
+  // Bileşen sökülürse (düzen değişimi) süren kaydı sunucuda da durdur (orphan olmasın).
+  useEffect(() => {
+    return () => {
+      const r = recRef.current;
+      recTemizle();
+      if (r.jobId) {
+        try {
+          fetch('/api/record/stop', {
+            method: 'POST', credentials: 'same-origin', keepalive: true,
+            headers: { 'Content-Type': 'application/json', ...authHeader(tokenRef.current) },
+            body: JSON.stringify({ jobId: r.jobId }),
+          });
+        } catch { /* yoksay */ }
+      }
+    };
+  }, []);
 
   // Tam ekran bu tarayıcıda destekleniyor mu (iPhone'da <div> tam ekranı yok →
   // buton gizlenir, ölü buton olmasın).
@@ -499,6 +618,34 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
         </div>
 
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+          {/* [TEMİZ KAYIT] Kayıt düğmesi: yalnız yayındaki hücrede. Bas → başlat, tekrar bas → durdur
+              (sunucu .mp4 verir, 15 dk güvenlik tavanı). Kayıtta kırmızı kare + mm:ss sayaç. */}
+          {isLiveNow && (
+            <>
+              {recState === 'recording' && (
+                <span className="rec-timer" style={{ color: '#ff5a5a', fontSize: '0.72rem', fontWeight: 700, textShadow: '0 1px 2px #000', whiteSpace: 'nowrap' }}>
+                  ● {recMMSS(recSec)}
+                </span>
+              )}
+              <button
+                onClick={recTikla}
+                className={`player-icon-btn rec-btn ${recState === 'recording' ? 'recording' : ''}`}
+                disabled={recState === 'starting' || recState === 'stopping'}
+                title={
+                  recState === 'recording' ? `Kaydı durdur (${recMMSS(recSec)})`
+                    : recState === 'starting' ? 'Başlatılıyor…'
+                      : recState === 'stopping' ? 'Kaydediliyor…'
+                        : recErr ? recErr
+                          : 'Temiz kayıt al'
+                }
+                aria-label="Temiz kayıt"
+              >
+                {recState === 'recording'
+                  ? <Square size={15} fill="currentColor" />
+                  : <Circle size={16} fill={recState === 'idle' ? 'currentColor' : 'none'} />}
+              </button>
+            </>
+          )}
           {/* Ses şiddeti kaydırıcısı: yalnız SESLİ hücrede görünür (global ses,
               o an sesli olan yayına uygulanır). Sürüklerken odak/tam ekrana gitmesin. */}
           {isAudioOn && onVolumeChange && (
