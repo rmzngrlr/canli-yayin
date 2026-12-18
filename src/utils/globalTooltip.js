@@ -31,6 +31,17 @@ export function kurGlobalTooltip() {
     if (!tipEl) tipEl = kur();
     tipEl.textContent = text; tipEl.style.display = 'block'; tipEl.style.visibility = 'hidden';
     tipEl.style.left = '0px'; tipEl.style.top = '0px'; tipEl.style.removeProperty('--ok');
+    // [SAG BOSLUK] max-width'te icerik sarinca kutu max-width'te kalip sagda bosluk birakiyordu.
+    // Icerigin gercek en-genis satirina gore kutuyu daralt (Range bbox); kisa/tek-satir tooltip degismez.
+    tipEl.style.width = '';
+    try {
+      var _rg = document.createRange(); _rg.selectNodeContents(tipEl); var _lw = _rg.getBoundingClientRect().width;
+      if (_lw > 0) {
+        var _cs = getComputedStyle(tipEl);  // border-box ise icerik _lw kadar kalsin diye yatay padding+border ekle
+        var _ex = (_cs.boxSizing === 'border-box') ? (parseFloat(_cs.paddingLeft) + parseFloat(_cs.paddingRight) + parseFloat(_cs.borderLeftWidth) + parseFloat(_cs.borderRightWidth)) : 0;
+        tipEl.style.width = Math.ceil(_lw + _ex) + 'px';
+      }
+    } catch (e) {}
     var r = el.getBoundingClientRect(), tw = tipEl.offsetWidth, th = tipEl.offsetHeight, cx = r.left + r.width / 2;
     var left = cx - tw / 2; if (left < 6) left = 6; if (left + tw > window.innerWidth - 6) left = window.innerWidth - tw - 6;
     var top = r.bottom + 9, pos = 'alt';
