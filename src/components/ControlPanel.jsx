@@ -2,12 +2,14 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Tv, Check, ChevronDown, Maximize, Minimize } from 'lucide-react';
 import ProfilePill from './ProfilePill';
 import { parseStreamUrl } from '../utils/stream';
+import { useExtPresent } from '../utils/useExtPresent';
 import { PRESET_CHANNELS, resolveChannel } from '../utils/channels';
 import { useAuth } from '../context/AuthContext';
 import { authHeader } from '../ssoConfig';
 
 const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, onClose }) => {
   const { token, isAuthenticated } = useAuth();
+  const extVar = useExtPresent();   // GörüntüX eklentisi kurulu mu -> başlıktaki tek yeşil/kırmızı gösterge
   const [inputUrl, setInputUrl] = useState('');
   const [inputName, setInputName] = useState('');
   const [editingId, setEditingId] = useState(null);
@@ -187,6 +189,16 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
       <div className="panel-header">
         <h2><MonitorPlay size={24} /> Yayın Yönetimi</h2>
         <div className="header-actions" style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
+          {/* [EKLENTİ GÖSTERGESİ] Tek yeşil/kırmızı nokta (her videoda DEĞİL): kayıt GörüntüX eklentisiyle yapılır.
+              Yeşil=bağlı, kırmızı=yok. Tam-ekran + Kapat'ın SOLUNDA (header-actions'ın ilk çocuğu). */}
+          <button
+            type="button"
+            className={`icon-btn cy-ext-dot ${extVar ? 'on' : 'off'}`}
+            title={extVar ? 'GörüntüX eklentisi bağlı — kayıt hazır' : 'GörüntüX eklentisi yok — kayıt için gerekli (Chrome masaüstü)'}
+            aria-label={extVar ? 'Eklenti bağlı' : 'Eklenti yok'}
+          >
+            <span className="cy-ext-dotmark" />
+          </button>
           {/* [TAM EKRAN] Paneli (tüm sayfayı) tam ekran yap/çık — Kapat'ın HEMEN SOLUNDA.
               Durum + toggle bu bileşende (isFullscreen/toggleFullscreen); profil hapından buraya taşındı. */}
           <button

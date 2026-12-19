@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Maximize2, Minimize2, Volume2, VolumeX, Expand, Shrink, ChevronLeft, ChevronRight, Circle, Square } from 'lucide-react';
 import { getEmbedUrl } from '../utils/stream';
+import { useExtPresent } from '../utils/useExtPresent';
 import Hls from 'hls.js';
 
 // [TEMİZ KAYIT] mm:ss biçimi (süre göstergesi).
@@ -47,24 +48,9 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
   const [recState, setRecState] = useState('idle');
   const [recSec, setRecSec] = useState(0);
   const [recErr, setRecErr] = useState('');
-  const [extVar, setExtVar] = useState(false);           // GörüntüX eklentisi kurulu mu (gösterge + kayıt kapısı)
+  const extVar = useExtPresent();                         // GörüntüX eklentisi kurulu mu — kayıt kapısı (gösterge artık ControlPanel'de, tek buton)
   const recRef = useRef({ recId: null, tick: null, baslaTimer: null });
   const recStateRef = useRef(recState); recStateRef.current = recState;
-
-  // Eklenti varlığı: bridge.js <html data-x-rapor-version="..."> yazar (CY dahil her sayfada). Attribute
-  // async yazıldığı için ilk ~2.5 sn yoklanır + MutationObserver ile izlenir.
-  useEffect(() => {
-    const oku = () => !!document.documentElement.getAttribute('data-x-rapor-version');
-    if (oku()) setExtVar(true);
-    let n = 0;
-    const iv = setInterval(() => { n++; if (oku()) setExtVar(true); if (oku() || n >= 12) clearInterval(iv); }, 220);
-    let mo = null;
-    try {
-      mo = new MutationObserver(() => setExtVar(oku()));
-      mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-x-rapor-version'] });
-    } catch { /* yoksay */ }
-    return () => { clearInterval(iv); if (mo) { try { mo.disconnect(); } catch { /* yoksay */ } } };
-  }, []);
 
   const recTemizle = () => {
     const r = recRef.current;
@@ -673,18 +659,8 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
             </button>
           )}
 
-          {/* [EKLENTİ GÖSTERGESİ] Kayıt GörüntüX eklentisiyle yapılır. Yeşil=bağlı (pasif), kırmızı=yok
-              (tık→bilgi). Tam-ekran düğmesinin SOLUNDA (GX'teki ext-status mantığının sade/ikon hali). */}
-          <button
-            onClick={(e) => { e.stopPropagation(); if (!extVar) setRecErr('Kayıt için GörüntüX eklentisi gerekli (Chrome masaüstü).'); }}
-            className={`player-icon-btn cy-ext-dot ${extVar ? 'on' : 'off'}`}
-            title={extVar ? 'GörüntüX eklentisi bağlı — kayıt hazır' : 'GörüntüX eklentisi yok — kayıt için gerekli'}
-            aria-label={extVar ? 'Eklenti bağlı' : 'Eklenti yok'}
-            style={{ cursor: extVar ? 'default' : 'pointer' }}
-          >
-            <span className="cy-ext-dotmark" />
-          </button>
-
+          {/* [EKLENTİ GÖSTERGESİ] Yeşil/kırmızı eklenti noktası artık her videoda DEĞİL — tek buton olarak
+              ControlPanel başlığında (tam-ekran + Kapat'ın solunda). Kayıt kapısı için extVar burada kalır. */}
           {canFullscreen && onToggleFullscreen && (
             <button
               onClick={(e) => { e.stopPropagation(); onToggleFullscreen(); }}

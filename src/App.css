@@ -879,11 +879,11 @@ body, html, #root {
 .rec-timer { animation: recPulse 1.4s ease-in-out infinite; }
 @keyframes recPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 
-/* [EKLENTİ GÖSTERGESİ] Kayıt eklentisi var/yok noktası (tam-ekran düğmesinin solunda). Yeşil=bağlı, kırmızı=yok. */
-.player-icon-btn.cy-ext-dot { background: transparent; }
-.player-icon-btn.cy-ext-dot.on { cursor: default; }
-.player-icon-btn.cy-ext-dot.on:hover { background: transparent; }
-.cy-ext-dotmark { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+/* [EKLENTİ GÖSTERGESİ] Tek yeşil/kırmızı nokta — ControlPanel başlığında (tam-ekran + Kapat'ın solunda).
+   Her videoda DEĞİL. Yeşil=bağlı, kırmızı=yok. Pasif gösterge: hover vurgusu yok. */
+.cy-ext-dot { background: transparent; cursor: default; }
+.cy-ext-dot:hover { background: transparent; }
+.cy-ext-dotmark { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .cy-ext-dot.on .cy-ext-dotmark { background: #22c55e; box-shadow: 0 0 7px rgba(34, 197, 94, 0.85); }
 .cy-ext-dot.off .cy-ext-dotmark { background: #ef4444; box-shadow: 0 0 7px rgba(239, 68, 68, 0.75); }
 
