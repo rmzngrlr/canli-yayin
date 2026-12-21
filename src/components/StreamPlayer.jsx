@@ -43,7 +43,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
   const hlsInstRef = useRef(null);   // [KAYIT HD] aktif hls.js örneği (kayıtta seviye kilidi için)
 
   // [TEMİZ KAYIT] SERVERLESS klip: GörüntüX eklentisi videoyu captureStream+MediaRecorder ile kaydeder,
-  // chrome.downloads ile indirir (İndirilenler/"CY Kayıt"). HLS=CY üst-frame videosu; YouTube=embed iframe
+  // chrome.downloads ile indirir (İndirilenler/"Canlı Yayın Kayıtları"). HLS=CY üst-frame videosu; YouTube=embed iframe
   // videosu (eklenti iframe İÇİNDE çalıştığından same-origin -> temiz, YouTube bot-gate YOK). Sayfa yalnız
   // window.postMessage ile tetikler; durum CY_REC_STATUS ile geri gelir. recState: idle|starting|recording|stopping.
   const [recState, setRecState] = useState('idle');
@@ -139,7 +139,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
         if (recRef.current.tick) clearInterval(recRef.current.tick);
         recRef.current.tick = setInterval(() => setRecSec((s) => s + 1), 1000);
       } else if (d.durum === 'done') {
-        recSifirla();   // dosya eklenti tarafından indirildi (İndirilenler/"CY Kayıt")
+        recSifirla();   // dosya eklenti tarafından indirildi (İndirilenler/"Canlı Yayın Kayıtları")
       } else if (d.durum === 'error') {
         setRecErr(d.mesaj || 'Kayıt alınamadı.'); recSifirla();
       }
