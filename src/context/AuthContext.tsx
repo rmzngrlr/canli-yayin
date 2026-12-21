@@ -107,6 +107,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [authed, izinZorunlu, token]);
 
+  // [VARLIK NABZI] CY açıkken periyodik hafif ping → merkezî last_seen tazele (admin "Son görülme" CY'yi de
+  // yansıtsın; CY eskiden last_seen'e dokunmuyordu). İzin yoklamasından (yukarıdaki) AYRI + CY_IZIN_ZORUNLU'den
+  // BAĞIMSIZ; backend'de yalnız last_seen UPDATE (hafif). Admin yeşil-nokta eşiği 120sn → 45sn bir kayıp beat'e dayanıklı.
+  useEffect(() => {
+    if (!authed) return;
+    let durdu = false;
+    const PING_MS = 45000;
+    const pingle = () => {
+      try {
+        const headers: Record<string, string> = {};
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        fetch('/api/auth/ping', { method: 'POST', credentials: 'same-origin', headers }).catch(() => { /* yoksay */ });
+      } catch { /* yoksay */ }
+    };
+    pingle();                        // mount'ta HEMEN (açılış anında görünür ol)
+    const id = setInterval(pingle, PING_MS);
+    // Sekme tekrar görünür/odaklı olunca ANINDA tazele (arka plandan dönüşte gecikme olmasın).
+    const gorunur = () => { if (!durdu && document.visibilityState === 'visible') pingle(); };
+    document.addEventListener('visibilitychange', gorunur);
+    window.addEventListener('focus', gorunur);
+    return () => {
+      durdu = true;
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', gorunur);
+      window.removeEventListener('focus', gorunur);
+    };
+  }, [authed, token]);
+
   const logout = () => {
     setToken(null);
     setUsername(null);

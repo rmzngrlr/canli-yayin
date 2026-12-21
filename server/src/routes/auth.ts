@@ -139,6 +139,21 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
     }
 });
 
+// [VARLIK NABZI] CY açıkken frontend periyodik hafif ping atar → merkezî last_seen tazelenir, böylece admin
+// "Son görülme" CY kullanımını da yansıtır (CY eskiden last_seen'e hiç dokunmuyordu). CY_IZIN_ZORUNLU'den
+// BAĞIMSIZ; tek UPDATE. Panel/GX `time.time()` (epoch SANİYE) yazıyor → Date.now()/1000 ile aynı birim.
+router.post('/ping', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const username = req.user?.username;
+        if (!username) { res.status(401).json({ ok: false }); return; }
+        const db = await getDb();
+        await db.execute('UPDATE users SET last_seen = ? WHERE username = ?', [Date.now() / 1000, username]);
+        res.json({ ok: true });
+    } catch {
+        res.status(500).json({ ok: false });
+    }
+});
+
 router.get('/streams', authenticate, requirePcy, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const username = req.user?.username;
