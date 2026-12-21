@@ -557,7 +557,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
         <div className="rec-indicator" title="Kayıt alınıyor — bu gösterge kayda girmez">
           <span className="rec-indicator-dot" />
           <span>
-            {recState === 'recording' ? `REC ${recMMSS(recSec)}`
+            {recState === 'recording' ? `Kayıt ${recMMSS(recSec)}`
               : recState === 'starting' ? 'Başlatılıyor…'
                 : 'Kaydediliyor…'}
           </span>
@@ -614,14 +614,11 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
 
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           {/* [TEMİZ KAYIT] Kayıt düğmesi: yalnız yayındaki hücrede + eklenti varken. Bas → başlat, tekrar bas →
-              durdur (eklenti temiz .webm verir; HD için odak/solo'da kaydet). Kayıtta kırmızı kare + mm:ss sayaç. */}
+              durdur (eklenti temiz .webm verir; HD için odak/solo'da kaydet). Kayıtta kırmızı kare.
+              SAYAÇ: kalıcı .rec-indicator rozetinde (hover'dan bağımsız) — burada AYRI sayaç GÖSTERME
+              ki hover'da çift sayaç çıkmasın. */}
           {isLiveNow && extVar && (
             <>
-              {recState === 'recording' && (
-                <span className="rec-timer" style={{ color: '#ff5a5a', fontSize: '0.72rem', fontWeight: 700, textShadow: '0 1px 2px #000', whiteSpace: 'nowrap' }}>
-                  ● {recMMSS(recSec)}
-                </span>
-              )}
               <button
                 onClick={recTikla}
                 className={`player-icon-btn rec-btn ${recState === 'recording' ? 'recording' : ''}`}
