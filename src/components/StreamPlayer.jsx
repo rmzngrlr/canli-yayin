@@ -49,8 +49,9 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
   const [recState, setRecState] = useState('idle');
   const [recSec, setRecSec] = useState(0);
   const [recErr, setRecErr] = useState('');
+  const [kesitBilgi, setKesitBilgi] = useState('');       // [KESİT] "Klip N kaydedildi" kısa bilgi (kayıt sürerken)
   const extVar = useExtPresent();                         // GörüntüX eklentisi kurulu mu — kayıt kapısı (gösterge artık ControlPanel'de, tek buton)
-  const recRef = useRef({ recId: null, tick: null, baslaTimer: null });
+  const recRef = useRef({ recId: null, tick: null, baslaTimer: null, kesit: 0 });
   const recStateRef = useRef(recState); recStateRef.current = recState;
 
   // [KAYIT KİLİDİ] recState değişince üst bileşene (Dashboard) bildir → kayıt alınan yayın
@@ -98,6 +99,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     setRecErr(''); setRecState('starting');
     const recId = `cy_${streamKey}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     recRef.current.recId = recId;
+    recRef.current.kesit = 0;   // [KESİT] yeni oturum → klip sayacı sıfırla
     const mode = streamType === 'youtube' ? 'youtube' : 'hls';
     // HLS: eklentinin ÜST-frame'de DOĞRU videoyu bulması için işaretle (duvarda çok hücre olabilir).
     if (mode === 'hls') { try { if (videoRef.current) videoRef.current.setAttribute('data-cy-rec', recId); } catch { /* yoksay */ } }
@@ -127,6 +129,16 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     else if (recState === 'idle') recBaslat();
   };
 
+  // [KESİT] Kayıt sürerken ara-klip: o ana kadarki parçayı indir + aynı akışta KESİNTİSİZ devam et.
+  // Kesme noktası bir sonraki klibin başlangıcı olur; arkada ayrı bir kayıt YOK (tek akış, sıralı klipler).
+  const recKesit = (e) => {
+    if (e) e.stopPropagation();
+    const r = recRef.current;
+    if (recState !== 'recording' || !r.recId) return;
+    try { window.postMessage({ type: 'CY_CLIP_CUT', recId: r.recId }, '*'); } catch { /* yoksay */ }
+    setRecSec(0);   // mevcut klip indi → sayaç sıradaki klip için sıfırdan
+  };
+
   // Eklentiden kayıt durumu (bridge -> window.postMessage CY_REC_STATUS: started|done|error).
   useEffect(() => {
     const onMsg = (ev) => {
@@ -140,6 +152,12 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
         recRef.current.tick = setInterval(() => setRecSec((s) => s + 1), 1000);
       } else if (d.durum === 'done') {
         recSifirla();   // dosya eklenti tarafından indirildi (İndirilenler/"Canlı Yayın Kayıtları")
+      } else if (d.durum === 'kesit') {
+        // [KESİT] ara-klip indi; kayıt SÜRÜYOR → recState'e DOKUNMA (reset YOK). Kısa bilgi göster.
+        recRef.current.kesit = (recRef.current.kesit || 0) + 1;
+        setKesitBilgi(`Klip ${recRef.current.kesit} kaydedildi`);
+      } else if (d.durum === 'kesit-hata') {
+        setRecErr(d.mesaj || 'Klip kaydedilemedi (kayıt sürüyor).');   // kayıt sürüyor → RESET YOK
       } else if (d.durum === 'error') {
         setRecErr(d.mesaj || 'Kayıt alınamadı.'); recSifirla();
       }
@@ -150,6 +168,8 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
 
   // Hata mesajını bir süre tut (tanı mesajı uzun olabilir; okunacak kadar).
   useEffect(() => { if (!recErr) return; const t = setTimeout(() => setRecErr(''), 12000); return () => clearTimeout(t); }, [recErr]);
+  // [KESİT] "Klip N kaydedildi" bilgisini kısa süre göster.
+  useEffect(() => { if (!kesitBilgi) return; const t = setTimeout(() => setKesitBilgi(''), 2600); return () => clearTimeout(t); }, [kesitBilgi]);
 
   // Bileşen sökülürse (düzen değişimi) süren kaydı durdur (orphan olmasın).
   useEffect(() => {
@@ -592,6 +612,23 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
         </div>
       )}
 
+      {/* [KESİT] "Klip N kaydedildi" kısa yeşil rozet — kayıt göstergesinin (sağ-alt kırmızı) hemen
+          üstünde. DOM overlay → kayda/klibe GİRMEZ. */}
+      {kesitBilgi && (
+        <div
+          title="Ara-klip indirildi — kayıt sürüyor"
+          style={{
+            position: 'absolute', right: '8px', bottom: '40px', zIndex: 4,
+            padding: '4px 9px', borderRadius: '999px', background: 'rgba(0, 186, 124, 0.95)',
+            color: '#fff', fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.3px',
+            textShadow: '0 1px 2px rgba(0,0,0,0.6)', boxShadow: '0 2px 8px rgba(0,0,0,0.5)',
+            pointerEvents: 'none', whiteSpace: 'nowrap',
+          }}
+        >
+          ✓ {kesitBilgi}
+        </div>
+      )}
+
       {/* Tam ekran gezinme okları: yalnız TAM EKRANDA ve fare-destekli cihazda
           (CSS @media hover). Normalde gizli; kenara fare gelince belirir. Tıklama
           → önceki/sonraki yayına TAM EKRAN geçilir (Dashboard.onFullscreenNav). */}
@@ -648,6 +685,24 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
               ki hover'da çift sayaç çıkmasın. */}
           {isLiveNow && extVar && (kayitIzin || recState !== 'idle') && (
             <>
+              {/* [KESİT] Yalnız kayıt sürerken: o ana kadarki klibi indir + kesintisiz devam et.
+                  Inline SVG makas (yeni lucide import'u yok → bağımlılık riski sıfır). */}
+              {recState === 'recording' && (
+                <button
+                  onClick={recKesit}
+                  className="player-icon-btn"
+                  title="Kesit al — bu ana kadarki klibi indir, kayda kesintisiz devam et"
+                  aria-label="Kesit al"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="6" cy="6" r="3" />
+                    <path d="M8.12 8.12 12 12" />
+                    <path d="M20 4 8.12 15.88" />
+                    <circle cx="6" cy="18" r="3" />
+                    <path d="M14.8 14.8 20 20" />
+                  </svg>
+                </button>
+              )}
               <button
                 onClick={recTikla}
                 className={`player-icon-btn rec-btn ${recState === 'recording' ? 'recording' : ''}`}
