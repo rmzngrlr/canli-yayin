@@ -13,6 +13,14 @@ function Dashboard() {
   const [streams, setStreams] = useState([]);
   const [isPanelOpen, setIsPanelOpen] = useState(true);
   const [focusedStreamId, setFocusedStreamId] = useState(null);
+  // [KAYIT KİLİDİ] O an ekran kaydı alınan yayın(lar) (StreamPlayer recState'i bildirir).
+  // recordingIdsRef: aktif kayıt id'leri (eşzamanlı birden fazla kayıt olabilir — her yayında
+  // ayrı kayıt butonu). recordingStreamIdRef: odak hedefi = en son başlayan kayıt. Set boş
+  // olana kadar kilit açık kalır (biri dururken diğeri sürerse kilit düşmez). Kilit açıkken:
+  // kayıt yayını odağa kilitli (sol-üst tek büyük), menü açılamaz, başka yayın odağa alınamaz;
+  // engellenen her eylemde toast uyarısı. Senkron okuma için REF (click anında taze).
+  const recordingIdsRef = useRef(new Set());
+  const recordingStreamIdRef = useRef(null);
   const [saveError, setSaveError] = useState('');
   const [setupDismissed, setSetupDismissed] = useState(false);
   const { token, needsSetup, isAuthenticated } = useAuth();
@@ -224,6 +232,17 @@ function Dashboard() {
   // hücrede KALIR — audioStreamId'ye dokunmayız; sadece küçültmek tüm duvarı
   // susturmaz. Kullanıcı hoparlör butonuyla sesi bağımsız değiştirebilir.
   const toggleFocus = (id) => {
+    // [KAYIT KİLİDİ] Kayıt sürerken odak = kayıt alınan yayında KİLİTLİ: başka yayın odağa
+    // alınamaz, kayıt yayınının odağı da kapatılamaz (layout değişimi StreamPlayer'ı remount
+    // edip kaydı koparabilir). Engellenen eylemde uyar; her hâlükârda odağı kayıt yayınında tut.
+    const recId = recordingStreamIdRef.current;
+    if (recId) {
+      if (id !== recId) pushToast('🔴 Kayıt sürerken başka yayın odağa alınamaz — önce kaydı durdur.', 'uyari');
+      else if (focusedStreamId === id) pushToast('🔴 Kayıt sürerken odak kapatılamaz — kayıt yayını büyük kalır.', 'uyari');
+      setFocusedStreamId(recId);
+      if (liveStateRef.current[recId] !== 'offline') setAudioStreamId(recId);
+      return;
+    }
     const willFocus = focusedStreamId !== id;
     setFocusedStreamId(willFocus ? id : null);
     // Yayında olmayan hücreye ses atama (yoksa tüm duvar susar, sebebi de belli
@@ -310,6 +329,35 @@ function Dashboard() {
     const tid = Date.now() + Math.random();
     setToasts((list) => [...list, { id: tid, text, kind }]);
     setTimeout(() => setToasts((list) => list.filter((t) => t.id !== tid)), 4200);
+  };
+
+  // [KAYIT KİLİDİ] StreamPlayer kayıt durumunu bildirir (idle|starting|recording|stopping).
+  //  - active (idle değil): o yayını kayıt yayını olarak işaretle + odağa kilitle (sol-üst tek
+  //    büyük). Kayıt BAŞLARKEN ayrıca menüyü kapat (temiz "tek büyük" durum).
+  //  - idle/bitiş: kilidi kaldır (yalnız o yayınsa).
+  const handleRecState = (id, state) => {
+    const set = recordingIdsRef.current;
+    if (state && state !== 'idle') {
+      set.add(id);
+      recordingStreamIdRef.current = id;                        // odak hedefi = en son başlayan kayıt
+      if (state === 'starting' || state === 'recording') {
+        setFocusedStreamId((cur) => (cur === id ? cur : id));   // kayıt yayını DAİMA odak
+        if (state === 'starting') setIsPanelOpen(false);        // kayıt başlarken menüyü kapat
+      }
+    } else {
+      set.delete(id);                                           // bu yayının kaydı bitti
+      if (recordingStreamIdRef.current === id) {
+        // Odak hedefi hâlâ kayıtta olan başka yayına kaysın; hiç kalmadıysa kilit kalkar.
+        recordingStreamIdRef.current = set.size ? Array.from(set)[set.size - 1] : null;
+      }
+    }
+  };
+
+  // [KAYIT KİLİDİ] Menüyü açma kapısı: kayıt sürerken açılmaz (uyar). Diğer tüm "menüyü aç"
+  // yolları bu fonksiyondan geçmeli.
+  const openPanel = () => {
+    if (recordingStreamIdRef.current) { pushToast('🔴 Kayıt sürerken menü açılamaz — önce kaydı durdur.', 'uyari'); return; }
+    setIsPanelOpen(true);
   };
 
   // Bir yayının canlılık durumu değişince (StreamPlayer bildirir):
@@ -496,7 +544,7 @@ function Dashboard() {
       {!isPanelOpen && (
         <button
           className="panel-toggle-btn"
-          onClick={() => setIsPanelOpen(true)}
+          onClick={openPanel}
           title="Menüyü Aç"
         >
           <Menu size={24} />
@@ -542,6 +590,7 @@ function Dashboard() {
                     onToggleAudio={() => toggleAudio(stream.id)}
                     onRequestAudio={() => setAudioStreamId(stream.id)}
                     onLiveStateChange={(status) => handleLiveStatus(stream.id, status)}
+                    onRecStateChange={(st) => handleRecState(stream.id, st)}
                     volume={volume}
                     onVolumeChange={changeVolume}
                     onFullscreenNav={fullscreenNav}
@@ -569,6 +618,7 @@ function Dashboard() {
                     onToggleAudio={() => toggleAudio(stream.id)}
                     onRequestAudio={() => setAudioStreamId(stream.id)}
                     onLiveStateChange={(status) => handleLiveStatus(stream.id, status)}
+                    onRecStateChange={(st) => handleRecState(stream.id, st)}
                     volume={volume}
                     onVolumeChange={changeVolume}
                     onFullscreenNav={fullscreenNav}
@@ -648,6 +698,7 @@ function Dashboard() {
                       onToggleAudio={() => toggleAudio(stream.id)}
                       onRequestAudio={() => setAudioStreamId(stream.id)}
                       onLiveStateChange={(status) => handleLiveStatus(stream.id, status)}
+                      onRecStateChange={(st) => handleRecState(stream.id, st)}
                       volume={volume}
                       onVolumeChange={changeVolume}
                       onFullscreenNav={fullscreenNav}

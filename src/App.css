@@ -840,6 +840,7 @@ body, html, #root {
 .toast--live    { border-left-color: #f4212e; }  /* yayın başladı */
 .toast--ended   { border-left-color: #8a97a3; }  /* yayın sona erdi */
 .toast--offline { border-left-color: #d9a441; }  /* şu an yayında değil */
+.toast--uyari   { border-left-color: #f5a623; }  /* [KAYIT KİLİDİ] engellenen eylem uyarısı */
 @keyframes toastIn {
   from { opacity: 0; transform: translateX(20px); }
   to   { opacity: 1; transform: translateX(0); }

@@ -28,7 +28,7 @@ const getYoutubeChannelId = (url) => {
   return m ? m[1] : null;
 };
 
-const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onLiveStateChange, onFullscreenNav, isSolo, onToggleFullscreen, volume = 100, onVolumeChange }) => {
+const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onLiveStateChange, onFullscreenNav, isSolo, onToggleFullscreen, volume = 100, onVolumeChange, onRecStateChange }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [liveVideoId, setLiveVideoId] = useState(null);
   // Kanal bazlı YouTube yayınının durumu: 'resolving' | 'live' | 'offline' | 'error'.
@@ -51,6 +51,13 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
   const extVar = useExtPresent();                         // GörüntüX eklentisi kurulu mu — kayıt kapısı (gösterge artık ControlPanel'de, tek buton)
   const recRef = useRef({ recId: null, tick: null, baslaTimer: null });
   const recStateRef = useRef(recState); recStateRef.current = recState;
+
+  // [KAYIT KİLİDİ] recState değişince üst bileşene (Dashboard) bildir → kayıt alınan yayın
+  // DAİMA odak kalır + kayıt sürerken menü açılması/başka yayının odağa alınması engellenir.
+  // liveCbRef deseni: ref ile sarıldı → onRecStateChange kimliği her render değişse de effect
+  // yalnız recState GERÇEKTEN değişince çalışır (gereksiz tetik/döngü yok).
+  const recCbRef = useRef(onRecStateChange); recCbRef.current = onRecStateChange;
+  useEffect(() => { try { if (recCbRef.current) recCbRef.current(recState); } catch { /* yoksay */ } }, [recState]);
 
   const recTemizle = () => {
     const r = recRef.current;
