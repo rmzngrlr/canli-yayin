@@ -40,6 +40,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
   const pollRef = useRef(null);
   const liveCbRef = useRef(null);
   const touchRef = useRef(null);
+  const hlsInstRef = useRef(null);   // [KAYIT HD] aktif hls.js örneği (kayıtta seviye kilidi için)
 
   // [TEMİZ KAYIT] SERVERLESS klip: GörüntüX eklentisi videoyu captureStream+MediaRecorder ile kaydeder,
   // chrome.downloads ile indirir (İndirilenler/"CY Kayıt"). HLS=CY üst-frame videosu; YouTube=embed iframe
@@ -65,7 +66,30 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     if (r.baslaTimer) { clearTimeout(r.baslaTimer); r.baslaTimer = null; }
     try { if (videoRef.current) videoRef.current.removeAttribute('data-cy-rec'); } catch { /* yoksay */ }
   };
-  const recSifirla = () => { recTemizle(); recRef.current.recId = null; setRecState('idle'); setRecSec(0); };
+  // [KAYIT HD] Kayıt sırasında kaynağı EN YÜKSEK çözünürlüğe KİLİTLE → küçük hücrede bile HD kaydedilir
+  // (eskiden "HD için odak/solo'da kaydet" gerekiyordu; ABR küçük hücrede düşük seviye seçip bulanık
+  // kaydediyordu). HLS: hls.js currentLevel = en yüksek seviye (ABR kapanır); kapanınca -1 → ABR geri.
+  // YouTube: iframe'e setPlaybackQuality (EN İYİ ÇABA — YouTube çoğu zaman yok sayar; ama kayıtta odak
+  // büyük olduğundan YT ABR zaten HD'ye çıkar). Çıktı eklentide zaten 1920x1080 letterbox'a sabit.
+  const recHdZorla = (on) => {
+    try {
+      const h = hlsInstRef.current;
+      if (h && h.levels && h.levels.length) {
+        if (on) {
+          let bestIdx = 0, bestH = -1;
+          h.levels.forEach((lv, i) => { const ht = (lv && lv.height) || 0; if (ht > bestH) { bestH = ht; bestIdx = i; } });
+          h.currentLevel = bestIdx; h.loadLevel = bestIdx;   // ABR kapalı, en yüksek seviyeye sabit
+        } else {
+          h.currentLevel = -1; h.loadLevel = -1;             // ABR geri (otomatik)
+        }
+      }
+      if (on && streamType === 'youtube') {
+        const w = iframeRef.current && iframeRef.current.contentWindow;
+        if (w) w.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackQuality', args: ['hd1080'] }), '*');
+      }
+    } catch { /* yoksay */ }
+  };
+  const recSifirla = () => { recHdZorla(false); recTemizle(); recRef.current.recId = null; setRecState('idle'); setRecSec(0); };
 
   const recBaslat = () => {
     if (recState !== 'idle') return;
@@ -76,6 +100,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     const mode = streamType === 'youtube' ? 'youtube' : 'hls';
     // HLS: eklentinin ÜST-frame'de DOĞRU videoyu bulması için işaretle (duvarda çok hücre olabilir).
     if (mode === 'hls') { try { if (videoRef.current) videoRef.current.setAttribute('data-cy-rec', recId); } catch { /* yoksay */ } }
+    recHdZorla(true);   // [KAYIT HD] kayıt boyunca kaynağı en yüksek çözünürlüğe kilitle (küçük hücrede bile HD)
     try {
       window.postMessage({ type: 'CY_REC_START', recId, mode, videoId: youtubeVideoId || '', url: streamUrl || '', ad: label || streamKey || 'kayit' }, '*');
     } catch { setRecErr('Eklenti tetiklenemedi.'); recSifirla(); return; }
@@ -349,6 +374,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
         }
 
         hls = new Hls(hlsConfig);
+        hlsInstRef.current = hls;   // [KAYIT HD] kayıt sırasında seviye kilidi için erişilebilir yap
         hls.loadSource(streamUrl);
         hls.attachMedia(video);
 
@@ -391,6 +417,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
       if (hls) {
         hls.destroy();
       }
+      hlsInstRef.current = null;   // [KAYIT HD] örnek yok edildi
     };
   }, [streamUrl, streamType]);
 
@@ -614,7 +641,8 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
 
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           {/* [TEMİZ KAYIT] Kayıt düğmesi: yalnız yayındaki hücrede + eklenti varken. Bas → başlat, tekrar bas →
-              durdur (eklenti temiz .webm verir; HD için odak/solo'da kaydet). Kayıtta kırmızı kare.
+              durdur (eklenti temiz .webm verir; kayıt boyunca kaynak otomatik EN YÜKSEK çözünürlüğe
+              kilitlenir → recHdZorla, küçük hücrede bile HD). Kayıtta kırmızı kare.
               SAYAÇ: kalıcı .rec-indicator rozetinde (hover'dan bağımsız) — burada AYRI sayaç GÖSTERME
               ki hover'da çift sayaç çıkmasın. */}
           {isLiveNow && extVar && (
