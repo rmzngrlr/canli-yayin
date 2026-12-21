@@ -237,8 +237,8 @@ function Dashboard() {
     // edip kaydı koparabilir). Engellenen eylemde uyar; her hâlükârda odağı kayıt yayınında tut.
     const recId = recordingStreamIdRef.current;
     if (recId) {
-      if (id !== recId) pushToast('🔴 Kayıt sürerken başka yayın odağa alınamaz — önce kaydı durdur.', 'uyari');
-      else if (focusedStreamId === id) pushToast('🔴 Kayıt sürerken odak kapatılamaz — kayıt yayını büyük kalır.', 'uyari');
+      if (id !== recId) pushToast(`🔴 ${recLabel()} kaydı sürüyor — kayıt sürerken başka yayın odağa alınamaz.`, 'uyari');
+      else if (focusedStreamId === id) pushToast(`🔴 ${recLabel()} kaydı sürüyor — odak kapatılamaz (kayıt yayını büyük kalır).`, 'uyari');
       setFocusedStreamId(recId);
       if (liveStateRef.current[recId] !== 'offline') setAudioStreamId(recId);
       return;
@@ -270,6 +270,13 @@ function Dashboard() {
     if (fsEl) {
       const exit = document.exitFullscreen || document.webkitExitFullscreen;
       if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+      return;   // tam ekrandan ÇIKIŞ her zaman serbest (kayıtta bile)
+    }
+    // [KAYIT KİLİDİ] Kayıt sürerken yalnız KAYIT yayını tam ekran yapılabilir; başka yayın engellenir
+    // (odak kayıt yayınında kalsın). Çıkış yukarıda zaten serbest.
+    const recId = recordingStreamIdRef.current;
+    if (recId && id !== recId) {
+      pushToast(`🔴 ${recLabel()} kaydı sürüyor — kayıt sürerken başka yayın tam ekran yapılamaz.`, 'uyari');
       return;
     }
     const host = mainRef.current;
@@ -288,6 +295,11 @@ function Dashboard() {
   const fullscreenNav = (dir) => {
     const curId = fsSoloRef.current;
     if (curId == null) return;
+    // [KAYIT KİLİDİ] Kayıt sürerken tam ekranda başka yayına geçiş engellenir (kayıt yayını kalır).
+    if (recordingStreamIdRef.current) {
+      pushToast(`🔴 ${recLabel()} kaydı sürüyor — kayıt sürerken yayın değiştirilemez.`, 'uyari');
+      return;
+    }
     const list = streamsRef.current || [];
     if (list.length < 2) return;
     const idx = list.findIndex((s) => s.id === curId);
@@ -331,6 +343,13 @@ function Dashboard() {
     setTimeout(() => setToasts((list) => list.filter((t) => t.id !== tid)), 4200);
   };
 
+  // [KAYIT KİLİDİ] O an kayıt alınan yayının adı (uyarı metinlerinde: "A Haber kaydı sürüyor…").
+  const recLabel = () => {
+    const id = recordingStreamIdRef.current;
+    const s = (streamsRef.current || []).find((x) => x.id === id);
+    return (s && s.name) || 'Yayın';
+  };
+
   // [KAYIT KİLİDİ] StreamPlayer kayıt durumunu bildirir (idle|starting|recording|stopping).
   //  - active (idle değil): o yayını kayıt yayını olarak işaretle + odağa kilitle (sol-üst tek
   //    büyük). Kayıt BAŞLARKEN ayrıca menüyü kapat (temiz "tek büyük" durum).
@@ -356,7 +375,7 @@ function Dashboard() {
   // [KAYIT KİLİDİ] Menüyü açma kapısı: kayıt sürerken açılmaz (uyar). Diğer tüm "menüyü aç"
   // yolları bu fonksiyondan geçmeli.
   const openPanel = () => {
-    if (recordingStreamIdRef.current) { pushToast('🔴 Kayıt sürerken menü açılamaz — önce kaydı durdur.', 'uyari'); return; }
+    if (recordingStreamIdRef.current) { pushToast(`🔴 ${recLabel()} kaydı sürüyor — kayıt sürerken menü açılamaz.`, 'uyari'); return; }
     setIsPanelOpen(true);
   };
 

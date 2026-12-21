@@ -549,6 +549,21 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
         </div>
       )}
 
+      {/* [KAYIT GÖSTERGESİ] Kayıt sürerken HER ZAMAN görünür kırmızı rozet + sayaç (hover'dan
+          BAĞIMSIZ) → kullanıcı kaydın sürdüğünü ve süresini net görür. ⚠ÖNEMLİ: bu bir DOM
+          overlay'idir; kayıt HLS'te <video>.captureStream(), YouTube'da iframe-İÇİ alınır →
+          bu rozet KAYDA/KLİBE GİRMEZ (yayında/çıktıda görünmez). */}
+      {(recState === 'recording' || recState === 'starting' || recState === 'stopping') && (
+        <div className="rec-indicator" title="Kayıt alınıyor — bu gösterge kayda girmez">
+          <span className="rec-indicator-dot" />
+          <span>
+            {recState === 'recording' ? `REC ${recMMSS(recSec)}`
+              : recState === 'starting' ? 'Başlatılıyor…'
+                : 'Kaydediliyor…'}
+          </span>
+        </div>
+      )}
+
       {/* Tam ekran gezinme okları: yalnız TAM EKRANDA ve fare-destekli cihazda
           (CSS @media hover). Normalde gizli; kenara fare gelince belirir. Tıklama
           → önceki/sonraki yayına TAM EKRAN geçilir (Dashboard.onFullscreenNav). */}
