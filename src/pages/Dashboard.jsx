@@ -23,7 +23,7 @@ function Dashboard() {
   const recordingStreamIdRef = useRef(null);
   const [saveError, setSaveError] = useState('');
   const [setupDismissed, setSetupDismissed] = useState(false);
-  const { token, needsSetup, isAuthenticated } = useAuth();
+  const { token, needsSetup, isAuthenticated, canliKayit } = useAuth();
   const navigate = useNavigate();
 
   // streams'in her zaman güncel değerini tutan ref. Ekleme/çıkarma işlemleri,
@@ -604,6 +604,7 @@ function Dashboard() {
                     streamUrl={stream.url}
                     label={stream.name}
                     isFocused={true}
+                    kayitIzin={canliKayit}
                     onToggleFocus={() => toggleFocus(stream.id)}
                     isAudioOn={audioStreamId === stream.id}
                     onToggleAudio={() => toggleAudio(stream.id)}
@@ -632,6 +633,7 @@ function Dashboard() {
                       streamUrl={stream.url}
                       label={stream.name}
                       isFocused={false}
+                      kayitIzin={canliKayit}
                       onToggleFocus={() => toggleFocus(stream.id)}
                     isAudioOn={audioStreamId === stream.id}
                     onToggleAudio={() => toggleAudio(stream.id)}
@@ -712,6 +714,7 @@ function Dashboard() {
                       streamUrl={stream.url}
                       label={stream.name}
                       isFocused={isFocused}
+                      kayitIzin={canliKayit}
                       onToggleFocus={() => toggleFocus(stream.id)}
                       isAudioOn={audioStreamId === stream.id}
                       onToggleAudio={() => toggleAudio(stream.id)}

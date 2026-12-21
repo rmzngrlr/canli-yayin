@@ -28,7 +28,7 @@ const getYoutubeChannelId = (url) => {
   return m ? m[1] : null;
 };
 
-const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onLiveStateChange, onFullscreenNav, isSolo, onToggleFullscreen, volume = 100, onVolumeChange, onRecStateChange }) => {
+const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onLiveStateChange, onFullscreenNav, isSolo, onToggleFullscreen, volume = 100, onVolumeChange, onRecStateChange, kayitIzin = false }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [liveVideoId, setLiveVideoId] = useState(null);
   // Kanal bazlı YouTube yayınının durumu: 'resolving' | 'live' | 'offline' | 'error'.
@@ -93,6 +93,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
 
   const recBaslat = () => {
     if (recState !== 'idle') return;
+    if (!kayitIzin) { setRecErr('Kayıt izniniz yok — yöneticiden Canlı Yayın kayıt izni isteyin.'); return; }   // [CY KAYIT] p_cy_rec kapısı (buton zaten gizli; defense-in-depth)
     if (!extVar) { setRecErr('Kayıt için GörüntüX eklentisi gerekli (Chrome masaüstü).'); return; }
     setRecErr(''); setRecState('starting');
     const recId = `cy_${streamKey}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -645,7 +646,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
               kilitlenir → recHdZorla, küçük hücrede bile HD). Kayıtta kırmızı kare.
               SAYAÇ: kalıcı .rec-indicator rozetinde (hover'dan bağımsız) — burada AYRI sayaç GÖSTERME
               ki hover'da çift sayaç çıkmasın. */}
-          {isLiveNow && extVar && (
+          {isLiveNow && extVar && (kayitIzin || recState !== 'idle') && (
             <>
               <button
                 onClick={recTikla}

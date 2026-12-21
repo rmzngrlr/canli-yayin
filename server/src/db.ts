@@ -56,6 +56,7 @@ const _havuzKur = async (): Promise<mysql.Pool> => {
     // Canlı Yayın erişim izni (panel admin toggle'ı); approved/locked merkezi hesap durumu.
     for (const kol of [
         'p_cy TINYINT(1) NOT NULL DEFAULT 0',
+        'p_cy_rec TINYINT(1) NOT NULL DEFAULT 0',   // [CY KAYIT] kayıt izni (izlemeden bağımsız; default kapalı, admin muaf). Panel admin toggle'ı.
         'approved TINYINT(1) NOT NULL DEFAULT 1',
         'locked TINYINT(1) NOT NULL DEFAULT 0',
         'kvkk_onay BIGINT NOT NULL DEFAULT 0',   // [KVKK] panel ile paylaşılan onay kolonu (CY yalnız OKUR)
