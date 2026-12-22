@@ -6,6 +6,7 @@ interface AuthContextType {
   isAdmin: boolean;
   canliErisim: boolean;      // [FAZ 5d] merkezi p_cy izni (bayrak kapaliyken daima true)
   canliKayit: boolean;       // [CY KAYIT] p_cy_rec kayit izni (izlemeden BAGIMSIZ; admin daima true; fail-closed default false)
+  kayitTalep: boolean;       // [KAYIT TALEBI] req_cy_rec bekliyor mu -> kayit modali "iletildi" durumu (admin izin/iptal edince poll ile aninda doner)
   eklentiIzin: boolean;      // [EKLENTI IZNI] p_ext — admin eklenti iznini kapatinca gosterge GX gibi "izin yok" (default true: yanlis-alarm flash yok)
   erisimRed: string | null;  // [FAZ 5d] erisim yoksa sebep: 'pcy' | 'locked' | 'pending' | 'kvkk'
   cokProgram: boolean;       // [PANEL BUTONU] kullanicinin >=2 programi var mi -> pill'de panel kisayolu
@@ -24,6 +25,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [canliErisim, setCanliErisim] = useState<boolean>(true);
   const [canliKayit, setCanliKayit] = useState<boolean>(false);   // [CY KAYIT] fail-closed: /me onaylayana dek kayit dugmesi gizli
+  const [kayitTalep, setKayitTalep] = useState<boolean>(false);   // [KAYIT TALEBI] bekleyen kayit izni talebi (req_cy_rec); poll ile tazelenir
   const [eklentiIzin, setEklentiIzin] = useState<boolean>(true);   // [EKLENTI IZNI] gosterge dot'u icin (gate degil); default TRUE -> ilk yuklemede yanlis "izin yok" flash'i olmasin
   const [erisimRed, setErisimRed] = useState<string | null>(null);
   const [cokProgram, setCokProgram] = useState<boolean>(false);
@@ -50,6 +52,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setIsAdmin(!!d.isAdmin);
             setCanliErisim(d.canliErisim !== false);
             setCanliKayit(d.canliKayit === true);   // [CY KAYIT] yalniz TRUE ise kayit dugmesi gorunur (admin daima true)
+            setKayitTalep(d.kayitTalep === true);    // [KAYIT TALEBI] bekleyen talep -> modal "iletildi"
             setEklentiIzin(d.eklentiIzin !== false); // [EKLENTI IZNI] FALSE ise gosterge "izin yok" (GX gibi)
             setErisimRed(d.erisimRed || null);
             setCokProgram(!!d.cokProgram);
@@ -89,6 +92,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (durdu || !d) return;
         setCanliErisim(d.canliErisim !== false);
         setCanliKayit(d.canliKayit === true);   // [CY KAYIT] admin kayit iznini degistirirse canli yansisin (izinZorunlu açıkken; kapalıyken sonraki açılışta)
+        setKayitTalep(d.kayitTalep === true);    // [KAYIT TALEBI] admin izin verince/iptal edince modal butonu ~aninda yansisin
         setEklentiIzin(d.eklentiIzin !== false); // [EKLENTI IZNI] admin eklenti iznini kapatinca gosterge canli "izin yok"a gecsin
         setErisimRed(d.erisimRed || null);
         setIsAdmin(!!d.isAdmin);
@@ -162,7 +166,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ token, username, isAdmin, canliErisim, canliKayit, eklentiIzin, erisimRed, cokProgram, needsSetup, isAuthenticated: authed, isLoading, logout, markSetupComplete }}>
+    <AuthContext.Provider value={{ token, username, isAdmin, canliErisim, canliKayit, kayitTalep, eklentiIzin, erisimRed, cokProgram, needsSetup, isAuthenticated: authed, isLoading, logout, markSetupComplete }}>
       {children}
     </AuthContext.Provider>
   );

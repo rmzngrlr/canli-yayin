@@ -57,6 +57,7 @@ const _havuzKur = async (): Promise<mysql.Pool> => {
     for (const kol of [
         'p_cy TINYINT(1) NOT NULL DEFAULT 0',
         'p_cy_rec TINYINT(1) NOT NULL DEFAULT 0',   // [CY KAYIT] kayıt izni (izlemeden bağımsız; default kapalı, admin muaf). Panel admin toggle'ı.
+        'req_cy_rec BIGINT NOT NULL DEFAULT 0',      // [ERİŞİM TALEBİ] Kayıt izni talebi (epoch; 0=yok). Panel yazar, CY OKUR -> /me kayitTalep. Admin iptal/izin -> sıfırlar.
         'p_ext TINYINT(1) NOT NULL DEFAULT 0',       // [EKLENTİ İZNİ] GX eklenti kullanım izni; kayıt eklentiyle alınır -> /me canliKayit = p_cy_rec && p_ext (admin muaf). Panel yazar, CY OKUR.
         'approved TINYINT(1) NOT NULL DEFAULT 1',
         'locked TINYINT(1) NOT NULL DEFAULT 0',

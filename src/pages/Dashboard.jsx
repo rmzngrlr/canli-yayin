@@ -24,7 +24,7 @@ function Dashboard() {
   const recordingStreamIdRef = useRef(null);
   const [saveError, setSaveError] = useState('');
   const [setupDismissed, setSetupDismissed] = useState(false);
-  const { token, needsSetup, isAuthenticated, canliKayit } = useAuth();
+  const { token, needsSetup, isAuthenticated, canliKayit, kayitTalep } = useAuth();
   const navigate = useNavigate();
 
   // streams'in her zaman güncel değerini tutan ref. Ekleme/çıkarma işlemleri,
@@ -346,22 +346,28 @@ function Dashboard() {
 
   // [KAYIT TALEBİ] Kayıt izni YOKken (eklenti var) SİLİK kayıt düğmesine basınca GX eklentisindeki gibi bir
   // izin modalı açılır ("Kayıt izniniz yok" + "Yöneticiden iste"). "Yöneticiden iste" → panele çaprazorigin
-  // POST (SSO cookie .rgmedya.tr'de paylaşımlı); sonuç modal düğmesinde gösterilir ("Talebiniz iletildi ✓").
-  // Admin izni açınca /me canliKayit true olur (AuthContext poll) → silik düğme gerçek kayıt düğmesine döner.
+  // POST (SSO cookie .rgmedya.tr'de paylaşımlı). Buton durumu SUNUCU otoritesi (`kayitTalep` = req_cy_rec):
+  // admin İZİN VERİNCE (canliKayit→true, silik düğme gerçek düğmeye döner) VEYA İPTAL edince (kayitTalep→false,
+  // buton tekrar "Yöneticiden iste") AuthContext poll'ü (~3sn) ile ANINDA yansır. `justSent` = POST sonrası
+  // optimistik (poll onaylayana dek); `kayitTalep` değişince sıfırlanır (sunucu otorite).
   const [kayitModalAcik, setKayitModalAcik] = useState(false);
-  const [kayitTalepDurum, setKayitTalepDurum] = useState(''); // '' | 'gonderiliyor' | 'iletildi'
+  const [kayitGonderiliyor, setKayitGonderiliyor] = useState(false);
+  const [kayitJustSent, setKayitJustSent] = useState(false);
+  useEffect(() => { setKayitJustSent(false); }, [kayitTalep]);   // sunucu durumu degisti -> optimistik bayragi birak
+  const kayitIletildi = kayitTalep || kayitJustSent;
   const acKayitModal = () => setKayitModalAcik(true);
   const kayitTalepGonder = () => {
-    if (kayitTalepDurum === 'iletildi' || kayitTalepDurum === 'gonderiliyor') return;
-    setKayitTalepDurum('gonderiliyor');
+    if (kayitIletildi || kayitGonderiliyor) return;
+    setKayitGonderiliyor(true);
     fetch('https://panel.rgmedya.tr/api/auth/talep', {
       method: 'POST', credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ app: 'cy_rec' }),
     })
       .then((r) => r.json().catch(() => ({})))
-      .then((j) => { setKayitTalepDurum(j && j.ok ? 'iletildi' : ''); })
-      .catch(() => setKayitTalepDurum(''));
+      .then((j) => { if (j && j.ok) setKayitJustSent(true); })   // sunucu req_cy_rec yazdi; poll ~3sn'de kayitTalep=true yapar
+      .catch(() => {})
+      .finally(() => setKayitGonderiliyor(false));
   };
 
   // [KAYIT KİLİDİ] O an kayıt alınan yayının adı (uyarı metinlerinde: "A Haber kaydı sürüyor…").
@@ -790,12 +796,12 @@ function Dashboard() {
               </p>
               <button
                 type="button"
-                className={`cy-extmodal-btn primary${kayitTalepDurum === 'iletildi' ? ' iletildi' : ''}`}
+                className={`cy-extmodal-btn primary${kayitIletildi ? ' iletildi' : ''}`}
                 onClick={kayitTalepGonder}
-                disabled={kayitTalepDurum !== ''}
+                disabled={kayitIletildi || kayitGonderiliyor}
               >
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M15 7a5 5 0 0 0-10 0c0 5.8-2.5 7.5-2.5 7.5h15S15 12.8 15 7z" /><path d="M11.4 17.5a1.7 1.7 0 0 1-2.8 0" /></svg>
-                {kayitTalepDurum === 'iletildi' ? 'Talebiniz iletildi ✓' : 'Yöneticiden kayıt izni iste'}
+                {kayitIletildi ? 'Talebiniz iletildi ✓' : (kayitGonderiliyor ? 'Gönderiliyor…' : 'Yöneticiden kayıt izni iste')}
               </button>
             </div>
           </div>

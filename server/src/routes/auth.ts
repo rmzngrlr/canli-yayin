@@ -102,7 +102,7 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
         }
         const db = await getDb();
         const [rows]: any = await db.execute(
-            'SELECT is_admin, p_cy, p_cy_rec, p_ext, p_gx, approved, locked, kvkk_onay, kvkk_kapsam FROM users WHERE username = ?', [username]);
+            'SELECT is_admin, p_cy, p_cy_rec, p_ext, p_gx, approved, locked, kvkk_onay, kvkk_kapsam, req_cy_rec FROM users WHERE username = ?', [username]);
         const r0 = rows.length > 0 ? rows[0] : null;
         const isAdmin = r0 ? !!r0.is_admin : false;
         // [PANEL BUTONU] Kullanıcının portalda >=2 programı var mı (Canlı Yayın p_cy + GörüntüX p_gx +
@@ -138,7 +138,10 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
         // [EKLENTİ İZNİ] Frontend göstergesi (dot) GX pill'i gibi davransın: admin eklenti iznini (p_ext)
         // kapatınca "Eklenti izni yok" durumu (varlık/sürümden ÖNCE). admin daima izinli.
         const eklentiIzin: boolean = isAdmin || !!(r0 && r0.p_ext);
-        res.json({ username, isAdmin, canliErisim, erisimRed, cokProgram, canliKayit, eklentiIzin, izinZorunlu: CY_IZIN_ZORUNLU });
+        // [KAYIT TALEBİ] Bekleyen kayıt izni talebi (req_cy_rec epoch>0). Panel admin IZIN VERİNCE veya İPTAL
+        // edince sıfırlar -> CY poll'ü ile kayıt modalı anında güncellenir (buton "iletildi" <-> "Yöneticiden iste").
+        const kayitTalep: boolean = !isAdmin && !!(r0 && r0.req_cy_rec);
+        res.json({ username, isAdmin, canliErisim, erisimRed, cokProgram, canliKayit, eklentiIzin, kayitTalep, izinZorunlu: CY_IZIN_ZORUNLU });
     } catch (error) {
         res.status(500).json({ error: 'Sunucu hatası' });
     }
