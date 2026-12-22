@@ -353,6 +353,7 @@ function Dashboard() {
   const [kayitModalAcik, setKayitModalAcik] = useState(false);
   const [kayitGonderiliyor, setKayitGonderiliyor] = useState(false);
   const [kayitJustSent, setKayitJustSent] = useState(false);
+  const [kayitBasari, setKayitBasari] = useState(false);        // admin izin verince: yeşil "İzin verildi ✓" + oto-kapanış
   useEffect(() => { setKayitJustSent(false); }, [kayitTalep]);   // sunucu durumu degisti -> optimistik bayragi birak
   const kayitIletildi = kayitTalep || kayitJustSent;
   const acKayitModal = () => setKayitModalAcik(true);
@@ -369,6 +370,18 @@ function Dashboard() {
       .catch(() => {})
       .finally(() => setKayitGonderiliyor(false));
   };
+  // [OTO-KAPAT] Modal AÇIKKEN admin kayıt iznini verirse (canliKayit -> true; AuthContext poll ~3sn): yeşil
+  // "İzin verildi ✓" göster + ~1.5sn sonra modalı OTOMATİK kapat. Kayıt düğmesi zaten etkinleşir (silik düğme
+  // yerine gerçek kayıt). GX izin modalı + CY eklenti modalı deseniyle aynı.
+  useEffect(() => {
+    if (kayitModalAcik && canliKayit) {
+      setKayitBasari(true);
+      const t = setTimeout(() => setKayitModalAcik(false), 1500);
+      return () => clearTimeout(t);
+    }
+  }, [kayitModalAcik, canliKayit]);
+  // Modal kapanınca başarı durumunu sıfırla (sonraki açılış temiz).
+  useEffect(() => { if (!kayitModalAcik) setKayitBasari(false); }, [kayitModalAcik]);
 
   // [KAYIT KİLİDİ] O an kayıt alınan yayının adı (uyarı metinlerinde: "A Haber kaydı sürüyor…").
   const recLabel = () => {
@@ -806,18 +819,28 @@ function Dashboard() {
               </button>
             </div>
             <div className="cy-extmodal-body">
-              <p className="cy-extmodal-not">
-                Kayıt izniniz yok. Yayınları kaydedebilmek için yöneticinizden Canlı Yayın kayıt iznini açmasını isteyin. İzin verilince kayıt düğmesi etkinleşir.
-              </p>
-              <button
-                type="button"
-                className={`cy-extmodal-btn primary${kayitIletildi ? ' iletildi' : ''}`}
-                onClick={kayitTalepGonder}
-                disabled={kayitIletildi || kayitGonderiliyor}
-              >
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M15 7a5 5 0 0 0-10 0c0 5.8-2.5 7.5-2.5 7.5h15S15 12.8 15 7z" /><path d="M11.4 17.5a1.7 1.7 0 0 1-2.8 0" /></svg>
-                {kayitIletildi ? 'Talebiniz iletildi ✓' : (kayitGonderiliyor ? 'Gönderiliyor…' : 'Yöneticiden kayıt izni iste')}
-              </button>
+              {kayitBasari ? (
+                /* [OTO-KAPAT] Admin izni verdi -> yeşil "İzin verildi ✓" + ~1.5sn sonra kapanır. */
+                <p className="cy-extmodal-not cy-extmodal-basari">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="10" cy="10" r="7.5" /><path d="M6.6 10.2l2.2 2.2 4.6-4.8" /></svg>
+                  Kayıt izni verildi ✓ — kayıt düğmesi etkin.
+                </p>
+              ) : (
+                <>
+                  <p className="cy-extmodal-not">
+                    Kayıt izniniz yok. Yayınları kaydedebilmek için yöneticinizden Canlı Yayın kayıt iznini açmasını isteyin. İzin verilince kayıt düğmesi etkinleşir.
+                  </p>
+                  <button
+                    type="button"
+                    className={`cy-extmodal-btn primary${kayitIletildi ? ' iletildi' : ''}`}
+                    onClick={kayitTalepGonder}
+                    disabled={kayitIletildi || kayitGonderiliyor}
+                  >
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M15 7a5 5 0 0 0-10 0c0 5.8-2.5 7.5-2.5 7.5h15S15 12.8 15 7z" /><path d="M11.4 17.5a1.7 1.7 0 0 1-2.8 0" /></svg>
+                    {kayitIletildi ? 'Talebiniz iletildi ✓' : (kayitGonderiliyor ? 'Gönderiliyor…' : 'Yöneticiden kayıt izni iste')}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>,
