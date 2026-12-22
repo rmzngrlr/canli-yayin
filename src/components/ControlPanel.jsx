@@ -13,7 +13,7 @@ const GX_EKLENTI_INDIR = 'https://goruntux.rgmedya.tr/api/extension/download_zip
 const GX_KILAVUZ = 'https://panel.rgmedya.tr/ayarlar#kilavuz';
 
 const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, onClose }) => {
-  const { token, isAuthenticated } = useAuth();
+  const { token, isAuthenticated, eklentiIzin } = useAuth();
   const ext = useExtStatus();        // GörüntüX eklentisi 3-durum: ok(yeşil)/stale(sarı,eski)/absent(kırmızı) — GX pill eşi
   const [extModalOpen, setExtModalOpen] = useState(false);
   const [inputUrl, setInputUrl] = useState('');
@@ -190,14 +190,19 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
     onReorder(_streams);
   };
 
-  // [EKLENTİ GÖSTERGESİ] 3-durum sunumu (ok=yeşil, tıklanmaz; stale/absent=tıkla → modal)
-  const extOk = ext.state === 'ok';
-  const extDotCls = extOk ? 'on' : (ext.state === 'stale' ? 'warn' : 'off');
-  const extDotTitle = extOk
+  // [EKLENTİ GÖSTERGESİ] GX pill eşi. Admin eklenti İZNİNİ kapatınca (eklentiIzin===false) GX gibi "izin yok"
+  // durumu — varlık/sürümden ÖNCE gelir (eklenti yüklü olsa bile). Durumlar: ok(yeşil,tıklanmaz) /
+  // izinyok+stale(sarı,tıkla→modal) / absent(kırmızı,tıkla→modal).
+  const effState = eklentiIzin === false ? 'izinyok' : ext.state;
+  const extOk = effState === 'ok';
+  const extDotCls = extOk ? 'on' : (effState === 'absent' ? 'off' : 'warn');
+  const extDotTitle = effState === 'ok'
     ? 'GörüntüX eklentisi bağlı — kayıt hazır'
-    : (ext.state === 'stale'
+    : effState === 'izinyok'
+      ? 'Eklenti izni yok — yöneticiden izin isteyin (tıkla)'
+      : effState === 'stale'
         ? 'GörüntüX eklentisi eski — güncelleyin (tıkla)'
-        : 'GörüntüX eklentisi yok — kayıt için gerekli (tıkla)');
+        : 'GörüntüX eklentisi yok — kayıt için gerekli (tıkla)';
 
   return (
     <div className={`control-panel ${isOpen ? 'open' : ''}`}>
@@ -385,7 +390,11 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
               </button>
             </div>
             <div className="cy-extmodal-body">
-              {ext.state === 'stale' ? (
+              {effState === 'izinyok' ? (
+                <p className="cy-extmodal-not">
+                  Yöneticiniz GörüntüX eklenti iznini kapatmış. Ekran kaydı için yöneticinizden eklenti izni isteyin.
+                </p>
+              ) : effState === 'stale' ? (
                 <div className="cy-extmodal-warn">
                   Eklentiniz güncel değil. Yeni sürümü indirip aynı klasöre açın, sonra Chrome'da eklentiyi yenileyin.
                 </div>
@@ -394,10 +403,12 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
                   Ekran kaydı GörüntüX eklentisiyle alınır (Chrome masaüstü). Eklentiyi kurup bu sayfayı yenileyin.
                 </p>
               )}
-              <a className="cy-extmodal-btn primary" href={GX_EKLENTI_INDIR} target="_blank" rel="noopener noreferrer">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3v10" /><path d="M6 9.5l4 3.5 4-3.5" /><path d="M4.5 16.5h11" /></svg>
-                Eklentiyi İndir (.zip)
-              </a>
+              {effState !== 'izinyok' && (
+                <a className="cy-extmodal-btn primary" href={GX_EKLENTI_INDIR} target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3v10" /><path d="M6 9.5l4 3.5 4-3.5" /><path d="M4.5 16.5h11" /></svg>
+                  Eklentiyi İndir (.zip)
+                </a>
+              )}
               <a className="cy-extmodal-btn" href={GX_KILAVUZ} target="_blank" rel="noopener noreferrer">
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M10 5.5S8.5 4 4 4v11c4.5 0 6 1.5 6 1.5S11.5 15 16 15V4c-4.5 0-6 1.5-6 1.5z" /><path d="M10 5.5v11" /></svg>
                 Kurulum ve Kullanım Kılavuzu

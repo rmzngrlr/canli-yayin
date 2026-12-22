@@ -135,7 +135,10 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
         // ⚠EKLENTİ İZNİ (p_ext): kayıt GX eklentisiyle alınır -> admin "Eklenti"yi kapatınca (p_ext=0) kayıt da
         // DURMALI (panel admin "Kayıt" sütunu da o an "—" olur). p_cy_rec DEĞERİ KORUNUR; p_ext geri açılınca kayıt döner.
         const canliKayit: boolean = isAdmin || !!(r0 && r0.p_cy_rec && r0.p_ext);
-        res.json({ username, isAdmin, canliErisim, erisimRed, cokProgram, canliKayit, izinZorunlu: CY_IZIN_ZORUNLU });
+        // [EKLENTİ İZNİ] Frontend göstergesi (dot) GX pill'i gibi davransın: admin eklenti iznini (p_ext)
+        // kapatınca "Eklenti izni yok" durumu (varlık/sürümden ÖNCE). admin daima izinli.
+        const eklentiIzin: boolean = isAdmin || !!(r0 && r0.p_ext);
+        res.json({ username, isAdmin, canliErisim, erisimRed, cokProgram, canliKayit, eklentiIzin, izinZorunlu: CY_IZIN_ZORUNLU });
     } catch (error) {
         res.status(500).json({ error: 'Sunucu hatası' });
     }

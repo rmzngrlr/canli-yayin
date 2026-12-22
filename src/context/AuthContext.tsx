@@ -6,6 +6,7 @@ interface AuthContextType {
   isAdmin: boolean;
   canliErisim: boolean;      // [FAZ 5d] merkezi p_cy izni (bayrak kapaliyken daima true)
   canliKayit: boolean;       // [CY KAYIT] p_cy_rec kayit izni (izlemeden BAGIMSIZ; admin daima true; fail-closed default false)
+  eklentiIzin: boolean;      // [EKLENTI IZNI] p_ext — admin eklenti iznini kapatinca gosterge GX gibi "izin yok" (default true: yanlis-alarm flash yok)
   erisimRed: string | null;  // [FAZ 5d] erisim yoksa sebep: 'pcy' | 'locked' | 'pending' | 'kvkk'
   cokProgram: boolean;       // [PANEL BUTONU] kullanicinin >=2 programi var mi -> pill'de panel kisayolu
   needsSetup: boolean;
@@ -23,6 +24,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [canliErisim, setCanliErisim] = useState<boolean>(true);
   const [canliKayit, setCanliKayit] = useState<boolean>(false);   // [CY KAYIT] fail-closed: /me onaylayana dek kayit dugmesi gizli
+  const [eklentiIzin, setEklentiIzin] = useState<boolean>(true);   // [EKLENTI IZNI] gosterge dot'u icin (gate degil); default TRUE -> ilk yuklemede yanlis "izin yok" flash'i olmasin
   const [erisimRed, setErisimRed] = useState<string | null>(null);
   const [cokProgram, setCokProgram] = useState<boolean>(false);
   const [izinZorunlu, setIzinZorunlu] = useState<boolean>(false);  // [FAZ 5d] CY_IZIN_ZORUNLU açık mı (canlı yoklama için)
@@ -48,6 +50,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setIsAdmin(!!d.isAdmin);
             setCanliErisim(d.canliErisim !== false);
             setCanliKayit(d.canliKayit === true);   // [CY KAYIT] yalniz TRUE ise kayit dugmesi gorunur (admin daima true)
+            setEklentiIzin(d.eklentiIzin !== false); // [EKLENTI IZNI] FALSE ise gosterge "izin yok" (GX gibi)
             setErisimRed(d.erisimRed || null);
             setCokProgram(!!d.cokProgram);
             setIzinZorunlu(!!d.izinZorunlu);
@@ -86,6 +89,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (durdu || !d) return;
         setCanliErisim(d.canliErisim !== false);
         setCanliKayit(d.canliKayit === true);   // [CY KAYIT] admin kayit iznini degistirirse canli yansisin (izinZorunlu açıkken; kapalıyken sonraki açılışta)
+        setEklentiIzin(d.eklentiIzin !== false); // [EKLENTI IZNI] admin eklenti iznini kapatinca gosterge canli "izin yok"a gecsin
         setErisimRed(d.erisimRed || null);
         setIsAdmin(!!d.isAdmin);
         setCokProgram(!!d.cokProgram);   // [PANEL BUTONU] admin program atar/kaldirirsa canli yansisin
@@ -158,7 +162,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ token, username, isAdmin, canliErisim, canliKayit, erisimRed, cokProgram, needsSetup, isAuthenticated: authed, isLoading, logout, markSetupComplete }}>
+    <AuthContext.Provider value={{ token, username, isAdmin, canliErisim, canliKayit, eklentiIzin, erisimRed, cokProgram, needsSetup, isAuthenticated: authed, isLoading, logout, markSetupComplete }}>
       {children}
     </AuthContext.Provider>
   );
