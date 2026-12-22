@@ -841,7 +841,6 @@ body, html, #root {
 .toast--ended   { border-left-color: #8a97a3; }  /* yayın sona erdi */
 .toast--offline { border-left-color: #d9a441; }  /* şu an yayında değil */
 .toast--uyari   { border-left-color: #f5a623; }  /* [KAYIT KİLİDİ] engellenen eylem uyarısı */
-.toast--basari  { border-left-color: #00ba7c; }  /* [KAYIT TALEBİ] talep iletildi (yeşil) */
 @keyframes toastIn {
   from { opacity: 0; transform: translateX(20px); }
   to   { opacity: 1; transform: translateX(0); }
@@ -878,9 +877,9 @@ body, html, #root {
 /* [TEMİZ KAYIT] Kayıt düğmesi: boşta beyaz daire; kayıtta kırmızı kare + yanıp sönen sayaç. */
 .player-icon-btn.rec-btn.recording { background: rgba(220, 38, 38, 0.92); color: #fff; }
 .player-icon-btn.rec-btn.recording:hover { background: rgba(220, 38, 38, 1); }
-/* [KAYIT KİLİDİ] İzin yokken kilitli kayıt düğmesi: soluk kilit; tıkla → yöneticiden iste. */
-.player-icon-btn.rec-btn.rec-kilit { opacity: 0.55; }
-.player-icon-btn.rec-btn.rec-kilit:hover { opacity: 1; background: rgba(245, 166, 35, 0.32); }
+/* [KAYIT SİLİK] İzin yokken SİLİK kayıt düğmesi (GX eklentisi gibi): soluk daire; tıkla → izin modalı. */
+.player-icon-btn.rec-btn.rec-silik { opacity: 0.4; }
+.player-icon-btn.rec-btn.rec-silik:hover { opacity: 0.75; }
 .rec-timer { animation: recPulse 1.4s ease-in-out infinite; }
 @keyframes recPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 

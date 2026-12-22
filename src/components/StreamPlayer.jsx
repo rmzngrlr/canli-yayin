@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Maximize2, Minimize2, Volume2, VolumeX, Expand, Shrink, ChevronLeft, ChevronRight, Circle, Square, Lock } from 'lucide-react';
+import { Maximize2, Minimize2, Volume2, VolumeX, Expand, Shrink, ChevronLeft, ChevronRight, Circle, Square } from 'lucide-react';
 import { getEmbedUrl } from '../utils/stream';
 import { useExtPresent } from '../utils/useExtPresent';
 import Hls from 'hls.js';
@@ -722,17 +722,17 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
               </button>
             </>
           )}
-          {/* [KAYIT KİLİDİ] Kayıt izni YOK (eklenti var + yayında): kilitli kayıt düğmesi.
-              Bas → yöneticiye "Canlı Yayın kayıt izni" talebi (onKayitTalep → Dashboard, çaprazorigin). */}
+          {/* [KAYIT SİLİK] Kayıt izni YOK (eklenti var + yayında): GX eklentisindeki gibi normal kayıt
+              düğmesi ama SİLİK. Bas → izin modalı (onKayitTalep → Dashboard: "Yöneticiden iste"). */}
           {isLiveNow && extVar && !kayitIzin && recState === 'idle' && (
             <button
               onClick={(e) => { e.stopPropagation(); if (onKayitTalep) onKayitTalep(); }}
               onMouseDown={(e) => e.stopPropagation()}
-              className="player-icon-btn rec-btn rec-kilit"
+              className="player-icon-btn rec-btn rec-silik"
               title="Kayıt izniniz yok — tıkla: yöneticiden Canlı Yayın kayıt izni iste"
               aria-label="Kayıt izni iste"
             >
-              <Lock size={14} />
+              <Circle size={16} fill="currentColor" />
             </button>
           )}
           {/* Ses şiddeti kaydırıcısı: yalnız SESLİ hücrede görünür (global ses,

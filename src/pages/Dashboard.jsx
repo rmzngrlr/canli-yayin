@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Menu, X, ChevronsRight } from 'lucide-react';
 import StreamPlayer from '../components/StreamPlayer';
@@ -343,25 +344,24 @@ function Dashboard() {
     setTimeout(() => setToasts((list) => list.filter((t) => t.id !== tid)), 4200);
   };
 
-  // [KAYIT TALEBİ] Kayıt izni YOKken (eklenti var) kilitli kayıt düğmesine basınca yöneticiye "Canlı Yayın
-  // kayıt izni" talebi gönderir (panele çaprazorigin POST; SSO cookie .rgmedya.tr'de paylaşımlı). Oturum
-  // başına bir kez (ref) — tekrar basınca sadece "iletildi" hatırlatması. Admin izni açınca /me canliKayit
-  // true olur (AuthContext poll) → kilitli düğme gerçek kayıt düğmesine döner.
-  const kayitTalepRef = useRef(false);
-  const kayitTalepEt = () => {
-    if (kayitTalepRef.current) { pushToast('Kayıt izni talebin yöneticiye iletildi — onay bekleniyor.', 'uyari'); return; }
-    kayitTalepRef.current = true;
+  // [KAYIT TALEBİ] Kayıt izni YOKken (eklenti var) SİLİK kayıt düğmesine basınca GX eklentisindeki gibi bir
+  // izin modalı açılır ("Kayıt izniniz yok" + "Yöneticiden iste"). "Yöneticiden iste" → panele çaprazorigin
+  // POST (SSO cookie .rgmedya.tr'de paylaşımlı); sonuç modal düğmesinde gösterilir ("Talebiniz iletildi ✓").
+  // Admin izni açınca /me canliKayit true olur (AuthContext poll) → silik düğme gerçek kayıt düğmesine döner.
+  const [kayitModalAcik, setKayitModalAcik] = useState(false);
+  const [kayitTalepDurum, setKayitTalepDurum] = useState(''); // '' | 'gonderiliyor' | 'iletildi'
+  const acKayitModal = () => setKayitModalAcik(true);
+  const kayitTalepGonder = () => {
+    if (kayitTalepDurum === 'iletildi' || kayitTalepDurum === 'gonderiliyor') return;
+    setKayitTalepDurum('gonderiliyor');
     fetch('https://panel.rgmedya.tr/api/auth/talep', {
       method: 'POST', credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ app: 'cy_rec' }),
     })
       .then((r) => r.json().catch(() => ({})))
-      .then((j) => {
-        if (j && j.ok) pushToast('✓ Canlı Yayın kayıt izni talebin yöneticiye iletildi.', 'basari');
-        else { kayitTalepRef.current = false; pushToast('Talep gönderilemedi — tekrar dene.', 'uyari'); }
-      })
-      .catch(() => { kayitTalepRef.current = false; pushToast('Talep gönderilemedi — tekrar dene.', 'uyari'); });
+      .then((j) => { setKayitTalepDurum(j && j.ok ? 'iletildi' : ''); })
+      .catch(() => setKayitTalepDurum(''));
   };
 
   // [KAYIT KİLİDİ] O an kayıt alınan yayının adı (uyarı metinlerinde: "A Haber kaydı sürüyor…").
@@ -626,7 +626,7 @@ function Dashboard() {
                     label={stream.name}
                     isFocused={true}
                     kayitIzin={canliKayit}
-                    onKayitTalep={kayitTalepEt}
+                    onKayitTalep={acKayitModal}
                     onToggleFocus={() => toggleFocus(stream.id)}
                     isAudioOn={audioStreamId === stream.id}
                     onToggleAudio={() => toggleAudio(stream.id)}
@@ -656,7 +656,7 @@ function Dashboard() {
                       label={stream.name}
                       isFocused={false}
                       kayitIzin={canliKayit}
-                      onKayitTalep={kayitTalepEt}
+                      onKayitTalep={acKayitModal}
                       onToggleFocus={() => toggleFocus(stream.id)}
                     isAudioOn={audioStreamId === stream.id}
                     onToggleAudio={() => toggleAudio(stream.id)}
@@ -738,7 +738,7 @@ function Dashboard() {
                       label={stream.name}
                       isFocused={isFocused}
                       kayitIzin={canliKayit}
-                      onKayitTalep={kayitTalepEt}
+                      onKayitTalep={acKayitModal}
                       onToggleFocus={() => toggleFocus(stream.id)}
                       isAudioOn={audioStreamId === stream.id}
                       onToggleAudio={() => toggleAudio(stream.id)}
@@ -772,6 +772,36 @@ function Dashboard() {
           </div>
         )}
       </main>
+
+      {/* [KAYIT İZİN MODALI] Silik kayıt düğmesine basınca (GX eklentisindeki izin modalının eşi). Portal ile
+          body'ye — tam ekran/transform fixed konumu bozmasın. "Yöneticiden iste" → çaprazorigin talep. */}
+      {kayitModalAcik && createPortal(
+        <div className="cy-extmodal-ov" onClick={() => setKayitModalAcik(false)}>
+          <div className="cy-extmodal" onClick={(e) => e.stopPropagation()}>
+            <div className="cy-extmodal-head">
+              <h3>Canlı Yayın Kaydı</h3>
+              <button type="button" className="cy-extmodal-x" onClick={() => setKayitModalAcik(false)} aria-label="Kapat">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="cy-extmodal-body">
+              <p className="cy-extmodal-not">
+                Kayıt izniniz yok. Yayınları kaydedebilmek için yöneticinizden Canlı Yayın kayıt iznini açmasını isteyin. İzin verilince kayıt düğmesi etkinleşir.
+              </p>
+              <button
+                type="button"
+                className={`cy-extmodal-btn primary${kayitTalepDurum === 'iletildi' ? ' iletildi' : ''}`}
+                onClick={kayitTalepGonder}
+                disabled={kayitTalepDurum !== ''}
+              >
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M15 7a5 5 0 0 0-10 0c0 5.8-2.5 7.5-2.5 7.5h15S15 12.8 15 7z" /><path d="M11.4 17.5a1.7 1.7 0 0 1-2.8 0" /></svg>
+                {kayitTalepDurum === 'iletildi' ? 'Talebiniz iletildi ✓' : 'Yöneticiden kayıt izni iste'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }
