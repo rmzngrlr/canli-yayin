@@ -102,7 +102,7 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
         }
         const db = await getDb();
         const [rows]: any = await db.execute(
-            'SELECT is_admin, p_cy, p_cy_rec, p_gx, approved, locked, kvkk_onay, kvkk_kapsam FROM users WHERE username = ?', [username]);
+            'SELECT is_admin, p_cy, p_cy_rec, p_ext, p_gx, approved, locked, kvkk_onay, kvkk_kapsam FROM users WHERE username = ?', [username]);
         const r0 = rows.length > 0 ? rows[0] : null;
         const isAdmin = r0 ? !!r0.is_admin : false;
         // [PANEL BUTONU] Kullanıcının portalda >=2 programı var mı (Canlı Yayın p_cy + GörüntüX p_gx +
@@ -132,7 +132,9 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
         // [CY KAYIT] Kayıt izni (p_cy_rec) — İZLEMEDEN BAĞIMSIZ (CY_IZIN_ZORUNLU'den de bağımsız). Admin daima
         // kaydedebilir. Frontend bu false ise kayıt düğmesini HİÇ göstermez. Kayıt serverless (eklenti) olduğu
         // için enforcement istemci tarafında; /me otoritesi + poll ile admin değişikliği anında yansır.
-        const canliKayit: boolean = isAdmin || !!(r0 && r0.p_cy_rec);
+        // ⚠EKLENTİ İZNİ (p_ext): kayıt GX eklentisiyle alınır -> admin "Eklenti"yi kapatınca (p_ext=0) kayıt da
+        // DURMALI (panel admin "Kayıt" sütunu da o an "—" olur). p_cy_rec DEĞERİ KORUNUR; p_ext geri açılınca kayıt döner.
+        const canliKayit: boolean = isAdmin || !!(r0 && r0.p_cy_rec && r0.p_ext);
         res.json({ username, isAdmin, canliErisim, erisimRed, cokProgram, canliKayit, izinZorunlu: CY_IZIN_ZORUNLU });
     } catch (error) {
         res.status(500).json({ error: 'Sunucu hatası' });
