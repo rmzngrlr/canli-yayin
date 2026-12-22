@@ -943,6 +943,9 @@ body, html, #root {
 button.cy-extmodal-btn { cursor: pointer; font-family: inherit; font-size: 14px; }
 button.cy-extmodal-btn:disabled { opacity: .7; }
 .cy-extmodal-btn.iletildi, .cy-extmodal-btn.iletildi:disabled, .cy-extmodal-btn.iletildi:hover { background: rgba(0, 186, 124, 0.16); border-color: rgba(0, 186, 124, 0.5); color: #2fcf93; cursor: default; opacity: 1; }
+/* [OTO-KAPAT] Eklenti kuruldu/güncellendi/izin verildi başarı flaşı (modal ~1.5sn sonra kapanır). */
+.cy-extmodal-basari { display: flex; align-items: center; gap: 9px; color: #2fcf93; font-weight: 600; font-size: 13.5px; }
+.cy-extmodal-basari svg { width: 20px; height: 20px; flex: 0 0 auto; }
 
 /* Ses şiddeti kaydırıcısı (yalnız sesli hücrenin overlay'inde) */
 .player-volume {

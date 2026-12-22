@@ -20,6 +20,9 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
   const ext = useExtStatus();        // GörüntüX eklentisi 3-durum: ok(yeşil)/stale(sarı,eski)/absent(kırmızı) — GX pill eşi
   const [extModalOpen, setExtModalOpen] = useState(false);
   const [talepDurum, setTalepDurum] = useState('');   // '' | 'gonderiliyor' | 'iletildi' — eklenti izni talebi
+  const [extBasari, setExtBasari] = useState('');      // '' | 'kuruldu' | 'guncellendi' | 'izin' — modal açıkken düzelince başarı flaşı (oto-kapanış)
+  const extKapatTimerRef = useRef(null);               // başarı -> ~1.5sn sonra modalı kapatan timer
+  const oncekiEffStateRef = useRef(null);              // effState geçişini (absent/stale/izinyok -> ok) yakalamak için
   const [inputUrl, setInputUrl] = useState('');
   const [inputName, setInputName] = useState('');
   const [editingId, setEditingId] = useState(null);
@@ -220,6 +223,25 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
       .catch(() => { setTalepDurum(''); });
   };
 
+  // [OTO-KAPAT] GX izin modalı gibi: modal AÇIKKEN eklenti kurulur/güncellenir (effState -> 'ok') ya da yönetici
+  // eklenti izni verirse (izinyok -> ok), kısa "hazır ✓" flaşı göster + ~1.5sn sonra modalı OTOMATİK kapat. Kayıt
+  // zaten etkinleşir (effState 'ok' -> gösterge yeşil, StreamPlayer kayıt-kapısı açık). useExtStatus MutationObserver
+  // ile kurulum/güncellemeyi anında yakalar (data-x-rapor-version), eklenti izni AuthContext poll'ü ile ~anında.
+  useEffect(() => {
+    const onceki = oncekiEffStateRef.current;
+    oncekiEffStateRef.current = effState;
+    if (!extModalOpen) return;
+    if (effState === 'ok' && onceki && onceki !== 'ok') {
+      setExtBasari(onceki === 'absent' ? 'kuruldu' : onceki === 'stale' ? 'guncellendi' : 'izin');
+      clearTimeout(extKapatTimerRef.current);
+      extKapatTimerRef.current = setTimeout(() => setExtModalOpen(false), 1500);
+    }
+  }, [effState, extModalOpen]);
+  // Modal kapanınca başarı flaşını + timer'ı sıfırla (sonraki açılış temiz başlasın).
+  useEffect(() => {
+    if (!extModalOpen) { setExtBasari(''); clearTimeout(extKapatTimerRef.current); }
+  }, [extModalOpen]);
+
   return (
     <div className={`control-panel ${isOpen ? 'open' : ''}`}>
       <div className="panel-header">
@@ -406,40 +428,54 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
               </button>
             </div>
             <div className="cy-extmodal-body">
-              {effState === 'izinyok' ? (
-                <p className="cy-extmodal-not">
-                  Yöneticiniz GörüntüX eklenti iznini kapatmış. Ekran kaydı için yöneticinizden eklenti izni isteyin.
+              {extBasari ? (
+                /* [OTO-KAPAT] Modal açıkken eklenti kuruldu/güncellendi/izin verildi -> yeşil "hazır ✓" + ~1.5sn sonra kapanır. */
+                <p className="cy-extmodal-not cy-extmodal-basari">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="10" cy="10" r="7.5" /><path d="M6.6 10.2l2.2 2.2 4.6-4.8" /></svg>
+                  {extBasari === 'kuruldu'
+                    ? 'Eklenti kuruldu ✓ — ekran kaydı hazır.'
+                    : extBasari === 'guncellendi'
+                      ? 'Eklenti güncellendi ✓ — ekran kaydı hazır.'
+                      : 'Eklenti izni verildi ✓ — ekran kaydı hazır.'}
                 </p>
-              ) : effState === 'stale' ? (
-                <div className="cy-extmodal-warn">
-                  Eklentiniz güncel değil. Yeni sürümü indirip aynı klasöre açın, sonra Chrome'da eklentiyi yenileyin.
-                </div>
               ) : (
-                <p className="cy-extmodal-not">
-                  Ekran kaydı GörüntüX eklentisiyle alınır (Chrome masaüstü). Eklentiyi kurup bu sayfayı yenileyin.
-                </p>
+                <>
+                  {effState === 'izinyok' ? (
+                    <p className="cy-extmodal-not">
+                      Yöneticiniz GörüntüX eklenti iznini kapatmış. Ekran kaydı için yöneticinizden eklenti izni isteyin.
+                    </p>
+                  ) : effState === 'stale' ? (
+                    <div className="cy-extmodal-warn">
+                      Eklentiniz güncel değil. Yeni sürümü indirip aynı klasöre açın, sonra Chrome'da eklentiyi yenileyin.
+                    </div>
+                  ) : (
+                    <p className="cy-extmodal-not">
+                      Ekran kaydı GörüntüX eklentisiyle alınır (Chrome masaüstü). Eklentiyi kurup bu sayfayı yenileyin.
+                    </p>
+                  )}
+                  {effState === 'izinyok' && (
+                    <button
+                      type="button"
+                      className={`cy-extmodal-btn primary${talepDurum === 'iletildi' ? ' iletildi' : ''}`}
+                      onClick={eklentiTalepEt}
+                      disabled={talepDurum !== ''}
+                    >
+                      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M15 7a5 5 0 0 0-10 0c0 5.8-2.5 7.5-2.5 7.5h15S15 12.8 15 7z" /><path d="M11.4 17.5a1.7 1.7 0 0 1-2.8 0" /></svg>
+                      {talepDurum === 'iletildi' ? 'Talebiniz iletildi ✓' : 'Yöneticiden eklenti izni iste'}
+                    </button>
+                  )}
+                  {effState !== 'izinyok' && (
+                    <a className="cy-extmodal-btn primary" href={GX_EKLENTI_INDIR} target="_blank" rel="noopener noreferrer">
+                      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3v10" /><path d="M6 9.5l4 3.5 4-3.5" /><path d="M4.5 16.5h11" /></svg>
+                      Eklentiyi İndir (.zip)
+                    </a>
+                  )}
+                  <a className="cy-extmodal-btn" href={GX_KILAVUZ} target="_blank" rel="noopener noreferrer">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M10 5.5S8.5 4 4 4v11c4.5 0 6 1.5 6 1.5S11.5 15 16 15V4c-4.5 0-6 1.5-6 1.5z" /><path d="M10 5.5v11" /></svg>
+                    Kurulum ve Kullanım Kılavuzu
+                  </a>
+                </>
               )}
-              {effState === 'izinyok' && (
-                <button
-                  type="button"
-                  className={`cy-extmodal-btn primary${talepDurum === 'iletildi' ? ' iletildi' : ''}`}
-                  onClick={eklentiTalepEt}
-                  disabled={talepDurum !== ''}
-                >
-                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M15 7a5 5 0 0 0-10 0c0 5.8-2.5 7.5-2.5 7.5h15S15 12.8 15 7z" /><path d="M11.4 17.5a1.7 1.7 0 0 1-2.8 0" /></svg>
-                  {talepDurum === 'iletildi' ? 'Talebiniz iletildi ✓' : 'Yöneticiden eklenti izni iste'}
-                </button>
-              )}
-              {effState !== 'izinyok' && (
-                <a className="cy-extmodal-btn primary" href={GX_EKLENTI_INDIR} target="_blank" rel="noopener noreferrer">
-                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3v10" /><path d="M6 9.5l4 3.5 4-3.5" /><path d="M4.5 16.5h11" /></svg>
-                  Eklentiyi İndir (.zip)
-                </a>
-              )}
-              <a className="cy-extmodal-btn" href={GX_KILAVUZ} target="_blank" rel="noopener noreferrer">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M10 5.5S8.5 4 4 4v11c4.5 0 6 1.5 6 1.5S11.5 15 16 15V4c-4.5 0-6 1.5-6 1.5z" /><path d="M10 5.5v11" /></svg>
-                Kurulum ve Kullanım Kılavuzu
-              </a>
             </div>
           </div>
         </div>,
