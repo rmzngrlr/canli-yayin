@@ -936,6 +936,10 @@ body, html, #root {
 .cy-extmodal-btn.primary { background: var(--accent-color); border-color: transparent; color: #fff; }
 .cy-extmodal-btn.primary:hover { background: var(--accent-hover); }
 .cy-extmodal-btn svg { width: 18px; height: 18px; }
+/* [ERİŞİM TALEBİ] Eklenti izni talebi butonu (<button>): tıklanabilir; gönderilince pasif; iletildi=yeşil. */
+button.cy-extmodal-btn { cursor: pointer; font-family: inherit; font-size: 14px; }
+button.cy-extmodal-btn:disabled { opacity: .7; }
+.cy-extmodal-btn.iletildi, .cy-extmodal-btn.iletildi:disabled, .cy-extmodal-btn.iletildi:hover { background: rgba(0, 186, 124, 0.16); border-color: rgba(0, 186, 124, 0.5); color: #2fcf93; cursor: default; opacity: 1; }
 
 /* Ses şiddeti kaydırıcısı (yalnız sesli hücrenin overlay'inde) */
 .player-volume {

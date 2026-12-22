@@ -11,11 +11,15 @@ import { authHeader } from '../ssoConfig';
 // [EKLENTİ MODALI] GX extModal ile AYNI hedefler: indirme GX sunucusu; kılavuz PANELDE (goruntux /ayarlar emekli → 302).
 const GX_EKLENTI_INDIR = 'https://goruntux.rgmedya.tr/api/extension/download_zip';
 const GX_KILAVUZ = 'https://panel.rgmedya.tr/ayarlar#kilavuz';
+// [ERİŞİM TALEBİ] Eklenti izni admin tarafından kapalıyken "yöneticiden iste": panele ÇAPRAZ-ORIGIN POST
+// (GX erisim-yok _talepEt deseniyle birebir: credentials:'include' → .rgmedya.tr sso_session çerezi gider).
+const PANEL_TALEP = 'https://panel.rgmedya.tr/api/auth/talep';
 
 const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, onClose }) => {
   const { token, isAuthenticated, eklentiIzin } = useAuth();
   const ext = useExtStatus();        // GörüntüX eklentisi 3-durum: ok(yeşil)/stale(sarı,eski)/absent(kırmızı) — GX pill eşi
   const [extModalOpen, setExtModalOpen] = useState(false);
+  const [talepDurum, setTalepDurum] = useState('');   // '' | 'gonderiliyor' | 'iletildi' — eklenti izni talebi
   const [inputUrl, setInputUrl] = useState('');
   const [inputName, setInputName] = useState('');
   const [editingId, setEditingId] = useState(null);
@@ -203,6 +207,18 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
       : effState === 'stale'
         ? 'GörüntüX eklentisi eski — güncelleyin (tıkla)'
         : 'GörüntüX eklentisi yok — kayıt için gerekli (tıkla)';
+
+  // [ERİŞİM TALEBİ] Eklenti izni admin tarafından kapalıyken (effState==='izinyok') yöneticiden iste.
+  // GX erisim-yok _talepEt deseniyle birebir: panele çapraz-origin POST, credentials:'include'.
+  const eklentiTalepEt = () => {
+    if (talepDurum) return;   // gönderiliyor/iletildi → tekrar gönderme
+    setTalepDurum('gonderiliyor');
+    fetch(PANEL_TALEP, { method: 'POST', credentials: 'include',
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'ext' }) })
+      .then((r) => r.json())
+      .then((j) => { setTalepDurum(j && j.ok ? 'iletildi' : ''); })
+      .catch(() => { setTalepDurum(''); });
+  };
 
   return (
     <div className={`control-panel ${isOpen ? 'open' : ''}`}>
@@ -402,6 +418,17 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
                 <p className="cy-extmodal-not">
                   Ekran kaydı GörüntüX eklentisiyle alınır (Chrome masaüstü). Eklentiyi kurup bu sayfayı yenileyin.
                 </p>
+              )}
+              {effState === 'izinyok' && (
+                <button
+                  type="button"
+                  className={`cy-extmodal-btn primary${talepDurum === 'iletildi' ? ' iletildi' : ''}`}
+                  onClick={eklentiTalepEt}
+                  disabled={talepDurum !== ''}
+                >
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M15 7a5 5 0 0 0-10 0c0 5.8-2.5 7.5-2.5 7.5h15S15 12.8 15 7z" /><path d="M11.4 17.5a1.7 1.7 0 0 1-2.8 0" /></svg>
+                  {talepDurum === 'iletildi' ? 'Talebiniz iletildi ✓' : 'Yöneticiden eklenti izni iste'}
+                </button>
               )}
               {effState !== 'izinyok' && (
                 <a className="cy-extmodal-btn primary" href={GX_EKLENTI_INDIR} target="_blank" rel="noopener noreferrer">
