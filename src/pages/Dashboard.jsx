@@ -343,6 +343,27 @@ function Dashboard() {
     setTimeout(() => setToasts((list) => list.filter((t) => t.id !== tid)), 4200);
   };
 
+  // [KAYIT TALEBİ] Kayıt izni YOKken (eklenti var) kilitli kayıt düğmesine basınca yöneticiye "Canlı Yayın
+  // kayıt izni" talebi gönderir (panele çaprazorigin POST; SSO cookie .rgmedya.tr'de paylaşımlı). Oturum
+  // başına bir kez (ref) — tekrar basınca sadece "iletildi" hatırlatması. Admin izni açınca /me canliKayit
+  // true olur (AuthContext poll) → kilitli düğme gerçek kayıt düğmesine döner.
+  const kayitTalepRef = useRef(false);
+  const kayitTalepEt = () => {
+    if (kayitTalepRef.current) { pushToast('Kayıt izni talebin yöneticiye iletildi — onay bekleniyor.', 'uyari'); return; }
+    kayitTalepRef.current = true;
+    fetch('https://panel.rgmedya.tr/api/auth/talep', {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app: 'cy_rec' }),
+    })
+      .then((r) => r.json().catch(() => ({})))
+      .then((j) => {
+        if (j && j.ok) pushToast('✓ Canlı Yayın kayıt izni talebin yöneticiye iletildi.', 'basari');
+        else { kayitTalepRef.current = false; pushToast('Talep gönderilemedi — tekrar dene.', 'uyari'); }
+      })
+      .catch(() => { kayitTalepRef.current = false; pushToast('Talep gönderilemedi — tekrar dene.', 'uyari'); });
+  };
+
   // [KAYIT KİLİDİ] O an kayıt alınan yayının adı (uyarı metinlerinde: "A Haber kaydı sürüyor…").
   const recLabel = () => {
     const id = recordingStreamIdRef.current;
@@ -605,6 +626,7 @@ function Dashboard() {
                     label={stream.name}
                     isFocused={true}
                     kayitIzin={canliKayit}
+                    onKayitTalep={kayitTalepEt}
                     onToggleFocus={() => toggleFocus(stream.id)}
                     isAudioOn={audioStreamId === stream.id}
                     onToggleAudio={() => toggleAudio(stream.id)}
@@ -634,6 +656,7 @@ function Dashboard() {
                       label={stream.name}
                       isFocused={false}
                       kayitIzin={canliKayit}
+                      onKayitTalep={kayitTalepEt}
                       onToggleFocus={() => toggleFocus(stream.id)}
                     isAudioOn={audioStreamId === stream.id}
                     onToggleAudio={() => toggleAudio(stream.id)}
@@ -715,6 +738,7 @@ function Dashboard() {
                       label={stream.name}
                       isFocused={isFocused}
                       kayitIzin={canliKayit}
+                      onKayitTalep={kayitTalepEt}
                       onToggleFocus={() => toggleFocus(stream.id)}
                       isAudioOn={audioStreamId === stream.id}
                       onToggleAudio={() => toggleAudio(stream.id)}
