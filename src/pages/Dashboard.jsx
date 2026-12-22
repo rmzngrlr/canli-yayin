@@ -14,12 +14,12 @@ function Dashboard() {
   const [streams, setStreams] = useState([]);
   const [isPanelOpen, setIsPanelOpen] = useState(true);
   const [focusedStreamId, setFocusedStreamId] = useState(null);
-  // [KAYIT KİLİDİ] O an ekran kaydı alınan yayın(lar) (StreamPlayer recState'i bildirir).
-  // recordingIdsRef: aktif kayıt id'leri (eşzamanlı birden fazla kayıt olabilir — her yayında
-  // ayrı kayıt butonu). recordingStreamIdRef: odak hedefi = en son başlayan kayıt. Set boş
-  // olana kadar kilit açık kalır (biri dururken diğeri sürerse kilit düşmez). Kilit açıkken:
-  // kayıt yayını odağa kilitli (sol-üst tek büyük), menü açılamaz, başka yayın odağa alınamaz;
-  // engellenen her eylemde toast uyarısı. Senkron okuma için REF (click anında taze).
+  // [KAYIT KİLİDİ] O an ekran kaydı alınan yayın (StreamPlayer recState'i bildirir).
+  // ⚠TEK KAYIT: aynı anda yalnız BİR kayıt olur (kayitBaslatabilirMi kapısı ikinciyi engeller → set en
+  // çok 1 eleman tutar). recordingIdsRef: aktif kayıt id'leri (Set; tek-kayıt kuralıyla ≤1). recordingStreamIdRef:
+  // kayıt alınan yayın = odak hedefi. Set boş olana kadar kilit açık kalır. Kilit açıkken: kayıt yayını odağa
+  // kilitli (sol-üst tek büyük), menü açılamaz, başka yayın odağa alınamaz; engellenen her eylemde toast uyarısı.
+  // Senkron okuma için REF (click anında taze). Kayıt KULLANICI durdurana dek asla durmaz (ikinci kayıt başlatılamaz).
   const recordingIdsRef = useRef(new Set());
   const recordingStreamIdRef = useRef(null);
   const [saveError, setSaveError] = useState('');
@@ -377,6 +377,18 @@ function Dashboard() {
     return (s && s.name) || 'Yayın';
   };
 
+  // [TEK KAYIT] Aynı anda YALNIZ BİR kayıt. Bir yayın kaydedilirken BAŞKA yayının kaydına basılırsa:
+  // yeni kayıt BAŞLAMAZ, süren kayıt KESİLMEZ (kullanıcı durdurana dek) — yalnız uyarı toast'ı gösterilir.
+  // StreamPlayer.recBaslat en başta bunu çağırır; false dönerse başlatmaz. Senkron REF (tık anında taze).
+  const kayitBaslatabilirMi = (id) => {
+    const aktif = recordingStreamIdRef.current;
+    if (aktif && aktif !== id) {
+      pushToast(`🔴 ${recLabel()} kaydı sürüyor — aynı anda tek kayıt alınır. Yeni kayıt için önce onu durdurun.`, 'uyari');
+      return false;
+    }
+    return true;
+  };
+
   // [KAYIT KİLİDİ] StreamPlayer kayıt durumunu bildirir (idle|starting|recording|stopping).
   //  - active (idle değil): o yayını kayıt yayını olarak işaretle + odağa kilitle (sol-üst tek
   //    büyük). Kayıt BAŞLARKEN ayrıca menüyü kapat (temiz "tek büyük" durum).
@@ -639,6 +651,7 @@ function Dashboard() {
                     onRequestAudio={() => setAudioStreamId(stream.id)}
                     onLiveStateChange={(status) => handleLiveStatus(stream.id, status)}
                     onRecStateChange={(st) => handleRecState(stream.id, st)}
+                    kayitBaslatabilirMi={kayitBaslatabilirMi}
                     volume={volume}
                     onVolumeChange={changeVolume}
                     onFullscreenNav={fullscreenNav}
@@ -669,6 +682,7 @@ function Dashboard() {
                     onRequestAudio={() => setAudioStreamId(stream.id)}
                     onLiveStateChange={(status) => handleLiveStatus(stream.id, status)}
                     onRecStateChange={(st) => handleRecState(stream.id, st)}
+                    kayitBaslatabilirMi={kayitBaslatabilirMi}
                     volume={volume}
                     onVolumeChange={changeVolume}
                     onFullscreenNav={fullscreenNav}
@@ -751,6 +765,7 @@ function Dashboard() {
                       onRequestAudio={() => setAudioStreamId(stream.id)}
                       onLiveStateChange={(status) => handleLiveStatus(stream.id, status)}
                       onRecStateChange={(st) => handleRecState(stream.id, st)}
+                    kayitBaslatabilirMi={kayitBaslatabilirMi}
                       volume={volume}
                       onVolumeChange={changeVolume}
                       onFullscreenNav={fullscreenNav}

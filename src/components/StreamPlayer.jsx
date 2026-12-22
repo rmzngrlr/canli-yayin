@@ -28,7 +28,7 @@ const getYoutubeChannelId = (url) => {
   return m ? m[1] : null;
 };
 
-const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onLiveStateChange, onFullscreenNav, isSolo, onToggleFullscreen, volume = 100, onVolumeChange, onRecStateChange, kayitIzin = false, onKayitTalep }) => {
+const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onToggleFocus, isAudioOn, onToggleAudio, onLiveStateChange, onFullscreenNav, isSolo, onToggleFullscreen, volume = 100, onVolumeChange, onRecStateChange, kayitIzin = false, onKayitTalep, kayitBaslatabilirMi }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [liveVideoId, setLiveVideoId] = useState(null);
   // Kanal bazlı YouTube yayınının durumu: 'resolving' | 'live' | 'offline' | 'error'.
@@ -94,6 +94,8 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
 
   const recBaslat = () => {
     if (recState !== 'idle') return;
+    // [TEK KAYIT] Başka bir yayın kaydediliyorsa: başlatma (Dashboard uyarı toast'ı gösterir). Süren kayıt KESİLMEZ.
+    if (kayitBaslatabilirMi && !kayitBaslatabilirMi(streamKey)) return;
     if (!kayitIzin) { setRecErr('Kayıt izniniz yok — yöneticiden Canlı Yayın kayıt izni isteyin.'); return; }   // [CY KAYIT] p_cy_rec kapısı (buton zaten gizli; defense-in-depth)
     if (!extVar) { setRecErr('Kayıt için GörüntüX eklentisi gerekli (Chrome masaüstü).'); return; }
     setRecErr(''); setRecState('starting');
