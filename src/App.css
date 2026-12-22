@@ -916,7 +916,26 @@ body, html, #root {
 .cy-ext-dot:hover { background: transparent; }
 .cy-ext-dotmark { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .cy-ext-dot.on .cy-ext-dotmark { background: #22c55e; box-shadow: 0 0 7px rgba(34, 197, 94, 0.85); }
+.cy-ext-dot.warn .cy-ext-dotmark { background: #f59e0b; box-shadow: 0 0 7px rgba(245, 158, 11, 0.8); }
 .cy-ext-dot.off .cy-ext-dotmark { background: #ef4444; box-shadow: 0 0 7px rgba(239, 68, 68, 0.75); }
+/* [3-DURUM] sarı/kırmızı -> tıklanabilir (modal açar); yeşil değil */
+.cy-ext-dot.warn, .cy-ext-dot.off { cursor: pointer; }
+
+/* [EKLENTİ MODALI] GX extModal eşi: gösterge yok/eski iken açılır (indir + kılavuz). CY token'larıyla tema-uyumlu. */
+.cy-extmodal-ov { position: fixed; inset: 0; z-index: 7000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.cy-extmodal { width: min(380px, calc(100vw - 32px)); background: var(--surface-solid); border: 1px solid var(--border-color); border-radius: 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); overflow: hidden; }
+.cy-extmodal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid var(--border-color); }
+.cy-extmodal-head h3 { margin: 0; font-size: 16px; font-weight: 700; color: var(--text-primary); }
+.cy-extmodal-x { background: transparent; border: 0; color: var(--text-secondary); cursor: pointer; padding: 4px; display: flex; border-radius: 8px; }
+.cy-extmodal-x:hover { background: var(--overlay); color: var(--text-primary); }
+.cy-extmodal-body { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.cy-extmodal-warn { background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); color: #f59e0b; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.5; font-weight: 600; }
+.cy-extmodal-not { margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
+.cy-extmodal-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; text-decoration: none; border: 1px solid var(--border-color); color: var(--text-primary); background: var(--card-color); transition: background .15s, border-color .15s; }
+.cy-extmodal-btn:hover { background: var(--overlay); }
+.cy-extmodal-btn.primary { background: var(--accent-color); border-color: transparent; color: #fff; }
+.cy-extmodal-btn.primary:hover { background: var(--accent-hover); }
+.cy-extmodal-btn svg { width: 18px; height: 18px; }
 
 /* Ses şiddeti kaydırıcısı (yalnız sesli hücrenin overlay'inde) */
 .player-volume {

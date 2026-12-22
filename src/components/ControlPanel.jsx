@@ -1,15 +1,21 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Plus, Trash2, X, MonitorPlay, GripVertical, Edit2, Save, RotateCcw, Tv, Check, ChevronDown, Maximize, Minimize } from 'lucide-react';
 import ProfilePill from './ProfilePill';
 import { parseStreamUrl } from '../utils/stream';
-import { useExtPresent } from '../utils/useExtPresent';
+import { useExtStatus } from '../utils/useExtPresent';
 import { PRESET_CHANNELS, resolveChannel } from '../utils/channels';
 import { useAuth } from '../context/AuthContext';
 import { authHeader } from '../ssoConfig';
 
+// [EKLENTİ MODALI] GX extModal ile AYNI hedefler: indirme GX sunucusu; kılavuz PANELDE (goruntux /ayarlar emekli → 302).
+const GX_EKLENTI_INDIR = 'https://goruntux.rgmedya.tr/api/extension/download_zip';
+const GX_KILAVUZ = 'https://panel.rgmedya.tr/ayarlar#kilavuz';
+
 const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, onClose }) => {
   const { token, isAuthenticated } = useAuth();
-  const extVar = useExtPresent();   // GörüntüX eklentisi kurulu mu -> başlıktaki tek yeşil/kırmızı gösterge
+  const ext = useExtStatus();        // GörüntüX eklentisi 3-durum: ok(yeşil)/stale(sarı,eski)/absent(kırmızı) — GX pill eşi
+  const [extModalOpen, setExtModalOpen] = useState(false);
   const [inputUrl, setInputUrl] = useState('');
   const [inputName, setInputName] = useState('');
   const [editingId, setEditingId] = useState(null);
@@ -184,6 +190,15 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
     onReorder(_streams);
   };
 
+  // [EKLENTİ GÖSTERGESİ] 3-durum sunumu (ok=yeşil, tıklanmaz; stale/absent=tıkla → modal)
+  const extOk = ext.state === 'ok';
+  const extDotCls = extOk ? 'on' : (ext.state === 'stale' ? 'warn' : 'off');
+  const extDotTitle = extOk
+    ? 'GörüntüX eklentisi bağlı — kayıt hazır'
+    : (ext.state === 'stale'
+        ? 'GörüntüX eklentisi eski — güncelleyin (tıkla)'
+        : 'GörüntüX eklentisi yok — kayıt için gerekli (tıkla)');
+
   return (
     <div className={`control-panel ${isOpen ? 'open' : ''}`}>
       <div className="panel-header">
@@ -193,9 +208,10 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
               Yeşil=bağlı, kırmızı=yok. Tam-ekran + Kapat'ın SOLUNDA (header-actions'ın ilk çocuğu). */}
           <button
             type="button"
-            className={`icon-btn cy-ext-dot ${extVar ? 'on' : 'off'}`}
-            title={extVar ? 'GörüntüX eklentisi bağlı — kayıt hazır' : 'GörüntüX eklentisi yok — kayıt için gerekli (Chrome masaüstü)'}
-            aria-label={extVar ? 'Eklenti bağlı' : 'Eklenti yok'}
+            className={`icon-btn cy-ext-dot ${extDotCls}`}
+            title={extDotTitle}
+            aria-label={extDotTitle}
+            onClick={extOk ? undefined : () => setExtModalOpen(true)}
           >
             <span className="cy-ext-dotmark" />
           </button>
@@ -356,6 +372,41 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
         <ProfilePill />
         <p className="pf-kredi">MŞ'nin Tensipleriyle...</p>
       </div>
+
+      {/* [EKLENTİ MODALI] GX extModal eşi: gösterge sarı(eski)/kırmızı(yok) iken tıklayınca açılır.
+          Portal ile body'ye — .control-panel transform'u fixed konumu bozmasın. */}
+      {extModalOpen && createPortal(
+        <div className="cy-extmodal-ov" onClick={() => setExtModalOpen(false)}>
+          <div className="cy-extmodal" onClick={(e) => e.stopPropagation()}>
+            <div className="cy-extmodal-head">
+              <h3>GörüntüX Eklentisi</h3>
+              <button type="button" className="cy-extmodal-x" onClick={() => setExtModalOpen(false)} aria-label="Kapat">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="cy-extmodal-body">
+              {ext.state === 'stale' ? (
+                <div className="cy-extmodal-warn">
+                  Eklentiniz güncel değil. Yeni sürümü indirip aynı klasöre açın, sonra Chrome'da eklentiyi yenileyin.
+                </div>
+              ) : (
+                <p className="cy-extmodal-not">
+                  Ekran kaydı GörüntüX eklentisiyle alınır (Chrome masaüstü). Eklentiyi kurup bu sayfayı yenileyin.
+                </p>
+              )}
+              <a className="cy-extmodal-btn primary" href={GX_EKLENTI_INDIR} target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3v10" /><path d="M6 9.5l4 3.5 4-3.5" /><path d="M4.5 16.5h11" /></svg>
+                Eklentiyi İndir (.zip)
+              </a>
+              <a className="cy-extmodal-btn" href={GX_KILAVUZ} target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M10 5.5S8.5 4 4 4v11c4.5 0 6 1.5 6 1.5S11.5 15 16 15V4c-4.5 0-6 1.5-6 1.5z" /><path d="M10 5.5v11" /></svg>
+                Kurulum ve Kullanım Kılavuzu
+              </a>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 };
