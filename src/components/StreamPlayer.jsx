@@ -313,10 +313,16 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
       if (Hls.isSupported()) {
         const hlsConfig = {
           autoStartLoad: true,
-          liveSyncDurationCount: 2,
-          liveMaxLatencyDurationCount: 5,
-          maxLiveSyncPlaybackRate: 1.5,
-          lowLatencyMode: true,
+          // [A/V SENKRON FIX — 24 Ara 2026] Agresif düşük-gecikme KAPALI. İzleme duvarı için canlıya
+          //   2 segment yakın durmak (küçük tampon) + maxLiveSyncPlaybackRate 1.5 (geri kalınca 1.5×
+          //   HIZLANARAK yetişme) + lowLatencyMode, hls.js canlı-sync kontrolörünü sürekli mikro-atlama
+          //   / hız değişimi yapmaya zorluyordu → SES-GÖRÜNTÜ ADIM KAÇIRMASI (lip-sync bozulması), tek
+          //   yayın tam ekranda bile. Duvar için GECİKME kritik değil, KARARLILIK/SENKRON önemli →
+          //   standart kararlı canlı tamponlamaya geç. (Değişen: 4 ayar; pLoader + hata-kurtarma AYNEN.)
+          lowLatencyMode: false,             // LL modu kapalı → kararlı standart canlı tamponlama
+          liveSyncDurationCount: 3,          // kenara 3 segment (daha büyük tampon; eski: 2)
+          liveMaxLatencyDurationCount: 10,   // yetişme eşiği uzak → kontrolör sürekli müdahale etmez (eski: 5)
+          // maxLiveSyncPlaybackRate KALDIRILDI → oynatıcı ASLA hızlanmaz (varsayılan 1.0); eski: 1.5
           pLoader: function (config) {
             let loader = new Hls.DefaultConfig.loader(config);
             this.abort = () => loader.abort();
