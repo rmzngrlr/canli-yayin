@@ -714,9 +714,9 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
                     : recState === 'starting' ? 'Başlatılıyor…'
                       : recState === 'stopping' ? 'Kaydediliyor…'
                         : recErr ? recErr
-                          : 'Temiz kayıt al'
+                          : 'Kayıt al'
                 }
-                aria-label="Temiz kayıt"
+                aria-label="Kayıt al"
               >
                 {recState === 'recording'
                   ? <Square size={15} fill="currentColor" />
