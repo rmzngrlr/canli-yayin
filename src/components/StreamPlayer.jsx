@@ -41,6 +41,12 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
   const liveCbRef = useRef(null);
   const touchRef = useRef(null);
   const hlsInstRef = useRef(null);   // [KAYIT HD] aktif hls.js örneği (kayıtta seviye kilidi için)
+  // [A/V SENKRON FIX] YT embed SESSİZ oynarken video drift eder; sesi açınca kayma kalıcı olur.
+  // Sesi açtığımız an iframe'i TAZE yükle (ytAudioReload artınca getEmbedUrl nonce'u → src değişir
+  // → embed yeniden yüklenir) + hemen unmute → senkron korunur. ytSesPrevRef: false→true geçişini
+  // yakalamak için (yalnız sesi AÇINCA reload; kapatınca değil).
+  const [ytAudioReload, setYtAudioReload] = useState(0);
+  const ytSesPrevRef = useRef(isAudioOn);
 
   // [TEMİZ KAYIT] SERVERLESS klip: GörüntüX eklentisi videoyu captureStream+MediaRecorder ile kaydeder,
   // chrome.downloads ile indirir (İndirilenler/"Canlı Yayın Kayıtları"). HLS=CY üst-frame videosu; YouTube=embed iframe
@@ -461,22 +467,48 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
     }
   }, [isAudioOn, streamType, youtubeVideoId, volume]);
 
-  // YouTube sesi: enablejsapi'li iframe'e postMessage ile mute/unMute. iframe
-  // henüz hazır değilse komut yok sayılır → kısa gecikmeyle bir kez daha dener.
+  // [A/V SENKRON FIX] Sesi YENİ açtığımız (false→true) YT hücresinde iframe'i TAZE yükle:
+  // ytAudioReload++ → getEmbedUrl nonce'u değişir → embed yeniden yüklenir; aşağıdaki efekt
+  // fresh player'ı hemen unmute eder → "sessiz oynarken biriken A/V kayması" temizlenir (test:
+  // V6 20sn-sessiz=kayık, V7 hızlı-unmute=senkron). Sesi KAPATINCA reload YOK. Kayıt sürerken
+  // reload YOK (capture'ı koparmasın) → sesi kayıttan ÖNCE açmak gerekir.
+  useEffect(() => {
+    if (streamType !== 'youtube') return;
+    const yeniAcildi = !ytSesPrevRef.current && isAudioOn;
+    ytSesPrevRef.current = isAudioOn;
+    if (yeniAcildi && recStateRef.current === 'idle') setYtAudioReload((n) => n + 1);
+  }, [isAudioOn, streamType]);
+
+  // YouTube sesi: enablejsapi'li iframe'e postMessage ile mute/unMute. Sesi açıkken iframe TAZE
+  // yüklenmiş olur (yukarıdaki reload) → fresh player API'si hazır olana dek birkaç denemede
+  // playVideo+unMute (sessiz-kayma ~0). Kapalıyken sustur.
   useEffect(() => {
     if (streamType !== 'youtube' || !youtubeVideoId) return;
     const cmd = (func, args = []) => {
       const w = iframeRef.current && iframeRef.current.contentWindow;
       if (w) w.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
     };
-    const apply = () => {
-      if (isAudioOn) { cmd('unMute'); cmd('setVolume', [Math.min(100, Math.max(0, volume ?? 100))]); }
-      else { cmd('mute'); }
-    };
-    apply();
-    const t = setTimeout(apply, 600);
+    if (isAudioOn) {
+      const apply = () => { cmd('playVideo'); cmd('unMute'); };
+      const timers = [0, 300, 800, 1500, 2500].map((ms) => setTimeout(apply, ms));
+      return () => timers.forEach(clearTimeout);
+    }
+    cmd('mute');
+    const t = setTimeout(() => cmd('mute'), 400);
     return () => clearTimeout(t);
-  }, [isAudioOn, youtubeVideoId, streamType, volume]);
+  }, [isAudioOn, youtubeVideoId, streamType, ytAudioReload]);
+
+  // YouTube ses şiddeti: audio açıkken (ve reload sonrası fresh player hazır olunca) setVolume.
+  useEffect(() => {
+    if (streamType !== 'youtube' || !youtubeVideoId || !isAudioOn) return;
+    const vol = Math.min(100, Math.max(0, volume ?? 100));
+    const send = () => {
+      const w = iframeRef.current && iframeRef.current.contentWindow;
+      if (w) w.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [vol] }), '*');
+    };
+    const timers = [0, 1200].map((ms) => setTimeout(send, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [volume, isAudioOn, youtubeVideoId, streamType, ytAudioReload]);
 
   // Bazı YouTube canlıları (özellikle çok sayıda iframe varken) autoplay param'ına
   // rağmen "oynat" düğmesinde kalıyor. Oynatıcı hazır olur olmaz playVideo komutuyla
@@ -535,7 +567,7 @@ const StreamPlayer = ({ streamKey, streamType, streamUrl, label, isFocused, onTo
           <>
             <iframe
               ref={iframeRef}
-              src={getEmbedUrl(youtubeVideoId)}
+              src={getEmbedUrl(youtubeVideoId, ytAudioReload)}
               title={`YouTube Stream ${youtubeVideoId}`}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
               allowFullScreen

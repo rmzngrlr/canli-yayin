@@ -118,10 +118,15 @@ export const parseStreamUrl = async (url) => {
   return null;
 };
 
-export const getEmbedUrl = (videoId) => {
+export const getEmbedUrl = (videoId, reloadNonce) => {
   // Website (HLS) yayınları gibi çıplak görünsün diye YouTube süsleri kapatıldı
   // (controls=0, modestbranding, rel=0, iv_load_policy=3, fs=0, disablekb=1).
   // enablejsapi=1: sesi uygulamadan postMessage ile açıp kapatabilmek için.
   // autoplay+mute: tarayıcı otomatik oynatma politikası (sessiz başlar).
-  return `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&fs=0&disablekb=1&enablejsapi=1`;
+  // [A/V SENKRON FIX] reloadNonce değişince src değişir → embed YENİDEN yüklenir. YT embed
+  //   SESSİZ oynarken video gerçek-zamanın gerisine düşüp (ses referansı yok → oynatıcı A/V
+  //   kilidini gevşetiyor) sonradan ses açılınca kayma KALICI oluyordu. Çözüm: sesi açtığımız
+  //   an iframe'i taze yükle + hemen unmute → sessiz-kayma ~0, youtube.com gibi senkron.
+  const base = `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&fs=0&disablekb=1&enablejsapi=1`;
+  return reloadNonce ? `${base}&_cyr=${reloadNonce}` : base;
 };
