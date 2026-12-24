@@ -226,7 +226,7 @@ const ControlPanel = ({ streams, onAdd, onRemove, onUpdate, onReorder, isOpen, o
   // [OTO-KAPAT] GX izin modalı gibi: modal AÇIKKEN eklenti kurulur/güncellenir (effState -> 'ok') ya da yönetici
   // eklenti izni verirse (izinyok -> ok), kısa "hazır ✓" flaşı göster + ~1.5sn sonra modalı OTOMATİK kapat. Kayıt
   // zaten etkinleşir (effState 'ok' -> gösterge yeşil, StreamPlayer kayıt-kapısı açık). useExtStatus MutationObserver
-  // ile kurulum/güncellemeyi anında yakalar (data-x-rapor-version), eklenti izni AuthContext poll'ü ile ~anında.
+  // ile kurulum/güncellemeyi anında yakalar (data-gx-version), eklenti izni AuthContext poll'ü ile ~anında.
   useEffect(() => {
     const onceki = oncekiEffStateRef.current;
     oncekiEffStateRef.current = effState;
